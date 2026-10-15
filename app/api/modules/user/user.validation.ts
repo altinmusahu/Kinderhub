@@ -1,13 +1,11 @@
 import { z } from "zod"
-import { createAddressSchema } from "../address/address.validation"
-
 export const createUserSchema = z.object({
   name: z.string().min(1, "Name is required"),
   lastname: z.string().min(1, "Last name is required"),
   email: z.email("Invalid email"),
-  phone_number: z.string().min(1, "Phone number is required"),
-  personal_number: z.string().min(1, "Personal number is required"),
-  role: z.string().min(1, "Role is required"),
+  phone_number: z.string().optional().default(""),
+  personal_number: z.string().optional().default(""),
+  role_id: z.string().uuid("Choose a valid role"),
   is_active: z.boolean(),
   date_of_birth: z.string().min(1, "Date of birth is required"),
   department_id: z.string().uuid("Invalid department ID").nullable().optional().default(null),
@@ -26,7 +24,6 @@ export const updateUserSchema = z.object({
   email: z.email().optional(),
   phone_number: z.string().min(1).optional(),
   personal_number: z.string().min(1).optional(),
-  role: z.string().min(1).optional(),
   role_id: z.string().uuid().nullable().optional(),
   is_active: z.boolean().optional(),
   date_of_birth: z.string().min(1).optional(),
