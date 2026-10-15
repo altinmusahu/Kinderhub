@@ -7,6 +7,7 @@ import type { User, UserById, UserWithWorkTrackingAndDepartment } from "./user.t
 import { AddressService } from "../address/address.service"
 import { LeaveBalancesRepository } from "../leave_requests/leave_requests.repository"
 import { DEFAULT_ANNUAL_ENTITLEMENT_DAYS } from "../leave_requests/leave_requests.types"
+import { RolesRepository } from "../roles/roles.repository"
 
 const TENANT_ID = "8c0785e5-83cc-4fa3-9957-75ae61b50d37"
 
@@ -33,7 +34,10 @@ export const UserService = {
     return rest
   },
 
-  async create(input: CreateUserInput): Promise<Omit<User, "password_hash">> {
+  async create(input: CreateUserInput, tenantId: string): Promise<Omit<User, "password_hash">> {
+    const assignedRole = await RolesRepository.findById(input.role_id, tenantId)
+    if (!assignedRole) throw new Error("Selected role not found for this tenant")
+
     const plainPassword = `${input.name}${input.lastname}`
     const password_hash = await bcrypt.hash(plainPassword, 10)
 
@@ -47,19 +51,18 @@ export const UserService = {
 
     const { street, house_number, city, postal_code, country, department_id, position_name, entitled_leave_days, ...userInput } = input
 
-    const user = await UserRepository.createWithId({
-      id: authData.user.id,
-      ...userInput,
-      role_id: null,
-      tenant_id: TENANT_ID,
-      password_hash,
-      is_first_login_executed: false,
-      created_at: new Date().toISOString().split("T")[0],
-    })
-
     try {
+      const user = await UserRepository.createWithId({
+        id: authData.user.id,
+        ...userInput,
+        tenant_id: tenantId,
+        password_hash,
+        is_first_login_executed: false,
+        created_at: new Date().toISOString().split("T")[0],
+      })
+
       await WorkTrackingService.create({
-        tenant_id: TENANT_ID,
+        tenant_id: tenantId,
         user_id: authData.user.id,
         department_id: department_id ?? null,
         position_name: position_name ?? null,
@@ -76,19 +79,21 @@ export const UserService = {
         user_id: authData.user.id,
       })
       await LeaveBalancesRepository.create(
-        TENANT_ID,
+        tenantId,
         authData.user.id,
         new Date().getFullYear(),
         entitled_leave_days ?? DEFAULT_ANNUAL_ENTITLEMENT_DAYS
       )
+
+      const { password_hash: removedHash, ...rest } = user
+      return rest
     } catch (error) {
-      await UserRepository.delete(authData.user.id, TENANT_ID)
-      await supabaseAdmin.auth.admin.deleteUser(authData.user.id)
+      await Promise.allSettled([
+        UserRepository.delete(authData.user.id, tenantId),
+        supabaseAdmin.auth.admin.deleteUser(authData.user.id),
+      ])
       throw error
     }
-
-    const { password_hash: removedHash, ...rest } = user
-    return rest
   },
 
   async createFromSignup(input: {
@@ -103,6 +108,7 @@ export const UserService = {
     is_active: boolean
   }): Promise<Omit<User, "password_hash">> {
     const password_hash = await bcrypt.hash(input.password, 10)
+    const assignedRole = await RolesRepository.findByName(input.role, TENANT_ID)
 
     // Create the Supabase Auth user first
     const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
@@ -121,8 +127,7 @@ export const UserService = {
       phone_number: input.phone_number,
       personal_number: input.personal_number,
       date_of_birth: input.date_of_birth,
-      role: input.role,
-      role_id: null,
+      role_id: assignedRole?.id ?? null,
       is_active: input.is_active,
       tenant_id: TENANT_ID,
       is_first_login_executed: false,

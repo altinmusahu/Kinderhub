@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useEffect, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { Modal, MField, MSection, MInput, MSelect, MToggle, MGrid, MBtn } from "./Modal"
 import { DepartmentSelect } from "./DepartmentSelect"
@@ -11,10 +11,32 @@ export default function AddStaffModal({ triggerLabel = "+ Add staff" }: { trigge
   const [saving, startSave] = useTransition()
   const [error, setError] = useState("")
   const [sendInvite, setSendInvite] = useState(true)
+  const [roles, setRoles] = useState<{ id: string; name: string }[]>([])
+  const [rolesLoading, setRolesLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    fetch("/api/roles")
+      .then(async res => {
+        if (!res.ok) throw new Error("Failed to load roles")
+        return res.json()
+      })
+      .then(data => {
+        if (active) setRoles(Array.isArray(data) ? data : [])
+      })
+      .catch(() => {
+        if (active) setError("Could not load roles. Please try again.")
+      })
+      .finally(() => {
+        if (active) setRolesLoading(false)
+      })
+
+    return () => { active = false }
+  }, [])
 
   const [form, setForm] = useState({
     name: "", lastname: "", email: "", phone_number: "",
-    personal_number: "", role: "", department_id: "", position_name: "",
+    personal_number: "", role_id: "", department_id: "", position_name: "",
     is_active: true, date_of_birth: "",
     street: "", house_number: "", city: "", postal_code: "", country: "",
     entitled_leave_days: "22",
@@ -33,7 +55,7 @@ export default function AddStaffModal({ triggerLabel = "+ Add staff" }: { trigge
       })
       if (res.ok) {
         setOpen(false)
-        setForm({ name: "", lastname: "", email: "", phone_number: "", personal_number: "", role: "", department_id: "", position_name: "", is_active: true, date_of_birth: "", street: "", house_number: "", city: "", postal_code: "", country: "", entitled_leave_days: "22" })
+        setForm({ name: "", lastname: "", email: "", phone_number: "", personal_number: "", role_id: "", department_id: "", position_name: "", is_active: true, date_of_birth: "", street: "", house_number: "", city: "", postal_code: "", country: "", entitled_leave_days: "22" })
         router.refresh()
       } else {
         const j = await res.json().catch(() => ({}))
@@ -92,13 +114,9 @@ export default function AddStaffModal({ triggerLabel = "+ Add staff" }: { trigge
           <MSection idx="02" title="Role & placement">
             <MGrid>
               <MField label="Role" required>
-                <MSelect value={form.role} onChange={e => set("role", e.target.value)} required>
-                  <option value="">Select role</option>
-                  <option>Admin</option>
-                  <option>Director</option>
-                  <option>Lead teacher</option>
-                  <option>Assistant</option>
-                  <option>Staff</option>
+                <MSelect value={form.role_id} onChange={e => set("role_id", e.target.value)} required>
+                  <option value="">{rolesLoading ? "Loading roles..." : "Select role"}</option>
+                  {roles.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}
                 </MSelect>
               </MField>
               <MField label="Department">

@@ -1,16 +1,24 @@
 import { supabaseAdmin } from "@/lib/supabase-admin"
-import type { User, CreateUserDto, UpdateUserDto, UserWithWorkTrackingAndDepartment, UserById } from "./user.types"
+import type { User, UserRecord, CreateUserDto, UpdateUserDto, UserWithWorkTrackingAndDepartment, UserById } from "./user.types"
+
+type UserWithRoleName = UserRecord & { assigned_role?: { name: string } | { name: string }[] | null }
+
+function withRoleName(data: UserWithRoleName): User {
+  const { assigned_role, ...user } = data
+  const role = Array.isArray(assigned_role) ? assigned_role[0]?.name : assigned_role?.name
+  return { ...user, role: role ?? "Staff" }
+}
 
 export const UserRepository = {
   // GET
   async findAll(tenantId: string): Promise<User[]> {
     const { data, error } = await supabaseAdmin
       .from("users")
-      .select("*")
+      .select("*, assigned_role:roles!users_role_id_fkey(name)")
       .eq("tenant_id", tenantId)
       .order("created_at", { ascending: false })
     if (error) throw new Error(error.message)
-    return data
+    return (data ?? []).map(withRoleName)
   },
 
   async findById(id: string, tenantId: string): Promise<UserById | null> {
@@ -18,6 +26,7 @@ export const UserRepository = {
       .from("users")
       .select(`
         *,
+        assigned_role:roles!users_role_id_fkey ( name ),
         tenants (
           name
         ),
@@ -76,7 +85,7 @@ export const UserRepository = {
         lastname: data.lastname,
         phone_number: data.phone_number,
         personal_number: data.personal_number,
-        role: data.role,
+        role: Array.isArray(data.assigned_role) ? data.assigned_role[0]?.name ?? "Staff" : data.assigned_role?.name ?? "Staff",
         role_id: data.role_id ?? null,
         created_at: data.created_at,
         is_active: data.is_active,
@@ -99,11 +108,11 @@ export const UserRepository = {
   async findByEmail(email: string): Promise<User | null> {
     const { data, error } = await supabaseAdmin
       .from("users")
-      .select("*")
+      .select("*, assigned_role:roles!users_role_id_fkey(name)")
       .eq("email", email)
       .maybeSingle()
     if (error) throw new Error(error.message)
-    return data
+    return data ? withRoleName(data) : null
   },
 
   async findAllWithWorkTrackingAndDepartment(tenantId: string): Promise<UserWithWorkTrackingAndDepartment[]> {
@@ -184,20 +193,20 @@ export const UserRepository = {
     const { data, error } = await supabaseAdmin
       .from("users")
       .insert([payload])
-      .select()
+      .select("*, assigned_role:roles!users_role_id_fkey(name)")
       .single()
     if (error) throw new Error(error.message)
-    return data
+    return withRoleName(data)
   },
 
-  async createWithId(payload: User): Promise<User> {
+  async createWithId(payload: UserRecord): Promise<User> {
     const { data, error } = await supabaseAdmin
       .from("users")
       .insert([payload])
-      .select()
+      .select("*, assigned_role:roles!users_role_id_fkey(name)")
       .single()
     if (error) throw new Error(error.message)
-    return data
+    return withRoleName(data)
   },
 
   // PUT
@@ -207,10 +216,10 @@ export const UserRepository = {
       .update(payload)
       .eq("id", id)
       .eq("tenant_id", tenantId)
-      .select()
+      .select("*, assigned_role:roles!users_role_id_fkey(name)")
       .single()
     if (error) throw new Error(error.message)
-    return data
+    return withRoleName(data)
   },
 
   // DELETE

@@ -17,6 +17,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (!allowed) return NextResponse.json({ error: "You don't have permission to edit role permissions" }, { status: 403 })
 
     const permissions = upsertPermissionsSchema.parse(await req.json())
+    console.log("tenant id", session.tenant_id)
     const role = await RolesService.upsertPermissions(id, session.tenant_id, permissions)
     logActivity(session, "updated", "Role", `${role.name} permissions`)
     return NextResponse.json(role)

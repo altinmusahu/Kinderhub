@@ -47,6 +47,7 @@ export type UserWithWorkTrackingAndDepartment = {
   salary_symbol: string | null
 }
 
-export type CreateUserDto = Omit<User, "id">
+export type CreateUserDto = Omit<User, "id" | "role">
+export type UserRecord = Omit<User, "role">
 
-export type UpdateUserDto = Partial<Omit<User, "id" | "tenant_id" | "created_at">>
+export type UpdateUserDto = Partial<Omit<User, "id" | "tenant_id" | "created_at" | "role">>

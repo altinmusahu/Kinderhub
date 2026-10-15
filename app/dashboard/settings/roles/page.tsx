@@ -109,6 +109,8 @@ function AddRoleModal({ onClose, onCreated }: { onClose: () => void; onCreated: 
   )
 }
 
+
+
 export default function RolesSettingsPage() {
   const [roles, setRoles] = useState<RoleWithPermissions[]>([])
   const [loading, setLoading] = useState(true)
@@ -164,6 +166,8 @@ export default function RolesSettingsPage() {
         if (!res.ok) {
           const j = await res.json().catch(() => ({}))
           throw new Error(j.error ?? "Failed to save permissions.")
+        } else {
+          // fetchActivityItems() 
         }
       }
       setDirtyRoleIds(new Set())
