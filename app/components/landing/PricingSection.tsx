@@ -2,6 +2,7 @@ import Link from "next/link"
 import { SubscriptionPlanService } from "@/app/api/modules/subscription_plans/subscription_plans.service"
 import { getPlanByCode } from "@/lib/plans"
 import type { Messages } from "@/lib/i18n"
+import { formatMoney } from "@/components/ui/helper"
 
 type PricingProps = {
   t: Messages["pricingSection"]
@@ -71,7 +72,7 @@ export default async function PricingSection({ t }: PricingProps) {
                         className={`text-5xl leading-none ${highlight ? "text-[#F3EADA]" : "text-[#2A2018]"}`}
                         style={{ fontFamily: "var(--font-instrument-serif)" }}
                       >
-                        ${dbPlan.yearly_price.toFixed(2)}
+                        {formatMoney(dbPlan.yearly_price, "$")}
                       </span>
                       <span
                         className={`text-xs mb-1 ml-1 tracking-wider ${highlight ? "text-[#F0A878]" : "text-[#5B4D3F]"}`}

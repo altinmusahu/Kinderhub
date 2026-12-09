@@ -10,6 +10,7 @@ import UploadDocumentModal from "@/components/ui/UploadDocumentModal"
 import { AccessDenied } from "@/app/components/dashboard/AccessDenied"
 import { hasAnyAccess, getMyPermissionLevel } from "@/lib/permissions/can"
 import DeleteDocumentButton from "./DeleteDocumentButton"
+import { formatDateMedium, initialsFromName } from "@/components/ui/helper"
 
 function fileName(url: string) {
   const withoutQuery = url.split("?")[0]
@@ -30,10 +31,6 @@ function avatarColor(id: string) {
   for (const c of id) n += c.charCodeAt(0)
   return AVATAR_COLORS[n % AVATAR_COLORS.length]
 }
-function initials(name: string) {
-  return name.split(/\s+/).filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase()
-}
-
 function buildColumns(canDelete: boolean): Column<DocumentWithSubject>[] {
   return [
     {
@@ -67,7 +64,7 @@ function buildColumns(canDelete: boolean): Column<DocumentWithSubject>[] {
         const name = d.subject_name ?? "Unknown"
         return (
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span className="kh-avatar" style={{ background: ac + "22", color: ac, width: 22, height: 22, fontSize: 9 }}>{initials(name)}</span>
+            <span className="kh-avatar" style={{ background: ac + "22", color: ac, width: 22, height: 22, fontSize: 9 }}>{initialsFromName(name)}</span>
             <span style={{ fontSize: 12, color: "var(--kh-ink-600)" }}>{name}</span>
           </div>
         )
@@ -77,7 +74,7 @@ function buildColumns(canDelete: boolean): Column<DocumentWithSubject>[] {
       key: "date",
       header: "Date",
       cellStyle: { fontSize: 12, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)" },
-      cell: (d) => new Date(d.created_at).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }),
+      cell: (d) => formatDateMedium(d.created_at),
     },
     {
       key: "actions",

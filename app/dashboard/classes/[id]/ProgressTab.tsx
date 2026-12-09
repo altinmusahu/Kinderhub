@@ -2,10 +2,7 @@
 
 import { useEffect, useState } from "react"
 import type { KidChecklistDetail } from "@/app/api/modules/family_checklist_progress/family_checklist_progress.types"
-
-function initials(name: string) {
-  return name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()
-}
+import { initialsFromName } from "@/components/ui/helper"
 
 export default function ProgressTab({ classId }: { classId: string }) {
   const [kids, setKids] = useState<KidChecklistDetail[] | null>(null)
@@ -80,7 +77,7 @@ export default function ProgressTab({ classId }: { classId: string }) {
           <div key={kid.kid_id} className="kh-card">
             <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", borderBottom: "1px solid var(--kh-ink-100)" }}>
               <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 28, height: 28, borderRadius: 8, background: "var(--kh-peach-bg)", color: "var(--kh-peach-d)", fontSize: 11, fontWeight: 700, flexShrink: 0 }}>
-                {initials(kid.kid_name)}
+                {initialsFromName(kid.kid_name)}
               </span>
               <span style={{ fontSize: 13, fontWeight: 600, color: "var(--kh-ink-900)", flex: 1 }}>{kid.kid_name}</span>
               {ready ? (

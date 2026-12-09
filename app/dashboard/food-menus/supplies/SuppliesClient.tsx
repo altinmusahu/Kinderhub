@@ -7,16 +7,8 @@ import ExportSuppliesButton from "./ExportSuppliesButton"
 import { UploadReceiptModal } from "./UploadReceiptModal"
 import { ReceiptViewer } from "./ReceiptViewer"
 import { DeleteSupplyButton } from "./DeleteSupplyButton"
-import { avatarColor, initials } from "@/components/ui/helper"
+import { avatarColor, formatDateShort, formatMoney, initials } from "@/components/ui/helper"
 import type { FoodSupplyWithDetails } from "@/app/api/modules/food_supplies/food_supplies.types"
-
-function fmtMoney(n: number): string {
-  return `$${Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-}
-
-function fmtDate(d: string): string {
-  return new Date(d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })
-}
 
 function mode(values: (string | null)[]): string | null {
   const counts = new Map<string, number>()
@@ -66,7 +58,7 @@ export function SuppliesClient({
   const topVendorCount = topVendor ? supplies.filter(s => s.vendor_name === topVendor).length : 0
 
   const columns: Column<FoodSupplyWithDetails>[] = [
-    { key: "date", header: "Date", cellStyle: { fontSize: 12.5, color: "var(--kh-ink-600)", fontFamily: "var(--kh-font-mono)" }, cell: s => fmtDate(s.purchase_date) },
+    { key: "date", header: "Date", cellStyle: { fontSize: 12.5, color: "var(--kh-ink-600)", fontFamily: "var(--kh-font-mono)" }, cell: s => formatDateShort(s.purchase_date) },
     { key: "vendor", header: "Vendor", cellStyle: { fontSize: 13, fontWeight: 600, color: "var(--kh-ink-900)" }, cell: s => s.vendor_name || "—" },
     { key: "location", header: "Location", cellStyle: { fontSize: 13, color: "var(--kh-ink-500)" }, cell: s => s.location_name || "—" },
     {
@@ -86,7 +78,7 @@ export function SuppliesClient({
       },
     },
     { key: "items", header: "Items", cellStyle: { fontSize: 12.5, color: "var(--kh-ink-500)", textAlign: "right" }, headerStyle: { textAlign: "right" }, cell: s => s.items_count },
-    { key: "total", header: "Total", cellStyle: { fontSize: 13, fontWeight: 600, color: "var(--kh-ink-900)", textAlign: "right" }, headerStyle: { textAlign: "right" }, cell: s => fmtMoney(s.total_cost) },
+    { key: "total", header: "Total", cellStyle: { fontSize: 13, fontWeight: 600, color: "var(--kh-ink-900)", textAlign: "right" }, headerStyle: { textAlign: "right" }, cell: s => formatMoney(s.total_cost, "$") },
     {
       key: "status", header: "Status",
       cell: () => (
@@ -142,12 +134,12 @@ export function SuppliesClient({
       <div className="kh-kpi-strip" style={{ marginBottom: 16 }}>
         <div className="kh-card" style={{ padding: "13px 16px" }}>
           <div style={{ fontSize: 10.5, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em" }}>Logged this month</div>
-          <div style={{ fontFamily: "var(--kh-font-serif)", fontSize: 26, color: "var(--kh-ink-900)", marginTop: 5, lineHeight: 1.1 }}>{fmtMoney(loggedThisMonth)}</div>
+          <div style={{ fontFamily: "var(--kh-font-serif)", fontSize: 26, color: "var(--kh-ink-900)", marginTop: 5, lineHeight: 1.1 }}>{formatMoney(loggedThisMonth, "$")}</div>
           <div style={{ fontSize: 11, color: "var(--kh-ink-400)", marginTop: 2 }}>{thisMonth.length} receipt{thisMonth.length !== 1 ? "s" : ""}</div>
         </div>
         <div className="kh-card" style={{ padding: "13px 16px" }}>
           <div style={{ fontSize: 10.5, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em" }}>Avg. per receipt</div>
-          <div style={{ fontFamily: "var(--kh-font-serif)", fontSize: 26, color: "var(--kh-ink-900)", marginTop: 5, lineHeight: 1.1 }}>{fmtMoney(avgPerReceipt)}</div>
+          <div style={{ fontFamily: "var(--kh-font-serif)", fontSize: 26, color: "var(--kh-ink-900)", marginTop: 5, lineHeight: 1.1 }}>{formatMoney(avgPerReceipt, "$")}</div>
           <div style={{ fontSize: 11, color: "var(--kh-ink-400)", marginTop: 2 }}>across both houses</div>
         </div>
         <div className="kh-card" style={{ padding: "13px 16px" }}>

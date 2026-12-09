@@ -1,5 +1,6 @@
 import { ActivitiesService } from "@/app/api/modules/activities/activities.service"
 import { getTenant } from "@/lib/get-tenant"
+import { timeAgo } from "@/components/ui/helper"
 
 export type ActivityItem = {
   id: string
@@ -25,16 +26,6 @@ function dotColor(activity: string): string {
     if (activity.toLowerCase().includes(key.toLowerCase())) return color
   }
   return "var(--kh-ink-300)"
-}
-
-function timeAgo(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime()
-  const mins = Math.floor(diff / 60000)
-  if (mins < 1) return "just now"
-  if (mins < 60) return `${mins}m ago`
-  const hrs = Math.floor(mins / 60)
-  if (hrs < 24) return `${hrs}h ago`
-  return `${Math.floor(hrs / 24)}d ago`
 }
 
 export async function fetchActivityItems(): Promise<{ items: ActivityItem[]; error: string | null }> {

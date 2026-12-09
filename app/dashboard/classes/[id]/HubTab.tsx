@@ -6,6 +6,7 @@ import type { ClassHubPostWithAuthor } from "@/app/api/modules/class_hub_posts/c
 import type { ClassRule } from "@/app/api/modules/class_rules/class_rules.types"
 import type { ClassEvent } from "@/app/api/modules/class_events/class_events.types"
 import { Spinner } from "@/components/ui/Spinner"
+import { formatTime, timeAgo } from "@/components/ui/helper"
 
 const POST_TYPES = ["Daily note", "Rule", "Issue", "Info"] as const
 
@@ -14,16 +15,6 @@ const POST_TONE: Record<string, { bg: string; color: string }> = {
   Issue: { bg: "#FEF3E2", color: "#B07A1A" },
   Info: { bg: "var(--kh-marigold-bg)", color: "#8A6416" },
   Rule: { bg: "var(--kh-peach-bg)", color: "var(--kh-peach-d)" },
-}
-
-function relativeTime(iso: string) {
-  const diffMs = Date.now() - new Date(iso).getTime()
-  const mins = Math.floor(diffMs / 60000)
-  if (mins < 60) return `${mins}m ago`
-  const hrs = Math.floor(mins / 60)
-  if (hrs < 24) return `${hrs}h ago`
-  const days = Math.floor(hrs / 24)
-  return `${days}d ago`
 }
 
 function Composer({ classId, onPosted }: { classId: string; onPosted: (p: ClassHubPostWithAuthor) => void }) {
@@ -150,7 +141,7 @@ function PostCard({
         <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 500, color: tone.color, background: tone.bg, borderRadius: 999, padding: "2px 8px" }}>
           <span style={{ width: 6, height: 6, borderRadius: "50%", background: tone.color }} /> {post.post_type}
         </span>
-        <span style={{ marginLeft: "auto", fontSize: 10.5, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)" }}>{relativeTime(post.created_at)}</span>
+        <span style={{ marginLeft: "auto", fontSize: 10.5, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)" }}>{timeAgo(post.created_at)}</span>
         {!editing && (isMine || canDelete) && (
           <div style={{ display: "flex", gap: 4 }}>
             {isMine && (
@@ -404,7 +395,7 @@ export default function HubTab({ classId, readOnly = false, canDelete = false }:
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--kh-ink-900)" }}>{e.title}</div>
                       <div style={{ fontSize: 11, color: "var(--kh-ink-400)" }}>
-                        {d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}{e.location ? ` · ${e.location}` : ""}
+                        {formatTime(d)}{e.location ? ` · ${e.location}` : ""}
                       </div>
                     </div>
                   </div>

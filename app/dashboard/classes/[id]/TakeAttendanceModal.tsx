@@ -5,17 +5,9 @@ import { Check, X } from "lucide-react"
 import type { KidAttendanceWithDetails } from "@/app/api/modules/kid_attendance/kid_attendance.types"
 import { notifyAttendanceUpdated } from "@/lib/attendance-events"
 import { Spinner } from "@/components/ui/Spinner"
+import { formatDateWithWeekday, formatTime, initialsFromName } from "@/components/ui/helper"
 
 type Parent = { id: string; firstname: string; lastname: string }
-
-function initials(name: string) {
-  return name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()
-}
-
-function fmtTime(iso: string | null) {
-  if (!iso) return null
-  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
-}
 
 const STATUS_TONE: Record<string, { bg: string; color: string; label: string }> = {
   in: { bg: "var(--kh-sage-bg)", color: "var(--kh-sage-d)", label: "Checked in" },
@@ -213,7 +205,7 @@ export default function TakeAttendanceModal({
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontFamily: "var(--kh-font-serif)", fontSize: 21, color: "var(--kh-ink-900)" }}>{readOnly ? "Attendance" : "Take attendance"} — {className}</div>
-              <div style={{ fontSize: 12, color: "var(--kh-ink-500)", marginTop: 1 }}>{new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</div>
+              <div style={{ fontSize: 12, color: "var(--kh-ink-500)", marginTop: 1 }}>{formatDateWithWeekday(new Date())}</div>
             </div>
             <div style={{ fontFamily: "var(--kh-font-mono)", fontSize: 12, color: "var(--kh-ink-500)", padding: "6px 10px", background: "var(--kh-surface)", border: "1px solid var(--kh-ink-100)", borderRadius: 9, flexShrink: 0 }}>
               {marked} / {total} marked
@@ -246,12 +238,12 @@ export default function TakeAttendanceModal({
           ) : (
             rows.map((r, i) => {
               const tone = STATUS_TONE[r.status ?? "pending"]
-              const time = fmtTime(r.status === "out" ? r.check_out : r.check_in)
+              const time = formatTime(r.status === "out" ? r.check_out : r.check_in, "")
               return (
                 <div key={r.kid_id} style={{ borderTop: i === 0 ? "none" : "1px solid var(--kh-ink-50)", padding: "10px 0" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
                     <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 26, height: 26, borderRadius: 8, background: "var(--kh-peach-bg)", color: "var(--kh-peach-d)", fontSize: 10, fontWeight: 700, flexShrink: 0 }}>
-                      {initials(r.kid_name ?? "?")}
+                      {initialsFromName(r.kid_name ?? "?")}
                     </span>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 13, fontWeight: 600, color: "var(--kh-ink-900)" }}>{r.kid_name}</div>

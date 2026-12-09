@@ -6,7 +6,7 @@ import { UserService } from "@/app/api/modules/user/user.service"
 import { SalaryTrackingService } from "@/app/api/modules/salary_tracking/salary_tracking.service"
 import { UserProfilesService } from "@/app/api/modules/user_profiles/user_profiles.service"
 import { UserProfilesRepository } from "@/app/api/modules/user_profiles/user_profiles.repository"
-import { avatarColor, initials } from "@/components/ui/helper"
+import { avatarColor, formatDateLong, formatDateMedium, formatMoney, initials } from "@/components/ui/helper"
 import EmployeeTabs from "./EmployeeTabs"
 import MobileMenuButton from "@/app/components/dashboard/MobileMenuButton"
 import { ProfileAvatar } from "./components/ProfileAvatar"
@@ -45,9 +45,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
   const color = avatarColor(user.user.id)
   const userInitials = initials(user.user.name, user.user.lastname)
   const fullName = `${user.user.name} ${user.user.lastname}`
-  const joinedDate = new Date(user.user.created_at).toLocaleDateString("en-US", {
-    year: "numeric", month: "long", day: "numeric",
-  })
+  const joinedDate = formatDateLong(user.user.created_at)
   const tenureYears = (Math.floor(
     (Date.now() - new Date(user.user.created_at).getTime()) / (365.25 * 86_400_000) * 10
   ) / 10).toFixed(1).replace(/\.0$/, "")
@@ -160,10 +158,10 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
               <div>
                 <div style={{ fontSize: 10, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em" }}>Salary</div>
                 <div style={{ fontFamily: "var(--kh-font-serif)", fontSize: 18, color: "var(--kh-ink-900)", marginTop: 4 }}>
-                  {activeSalary ? `${activeSalary.symbol ?? ""}${Number(activeSalary.salary).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—"}
+                  {activeSalary ? formatMoney(activeSalary.salary, activeSalary.symbol) : "—"}
                 </div>
                 <div style={{ fontSize: 11, color: "var(--kh-ink-400)" }}>
-                  {activeSalary ? `since ${new Date(activeSalary.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : "not set"}
+                  {activeSalary ? `since ${formatDateMedium(activeSalary.date)}` : "not set"}
                 </div>
               </div>
             </div>

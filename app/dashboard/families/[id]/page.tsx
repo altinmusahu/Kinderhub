@@ -3,7 +3,7 @@ import { redirect, notFound } from "next/navigation"
 import Link from "next/link"
 import { verifyToken, cookieName } from "@/lib/auth"
 import { FamiliesService } from "@/app/api/modules/families/families.service"
-import { avatarColor } from "@/components/ui/helper"
+import { avatarColor, formatDateLong, formatMoney } from "@/components/ui/helper"
 import FamilyTabs from "./FamilyTabs"
 import MobileMenuButton from "@/app/components/dashboard/MobileMenuButton"
 import { KhTooltip } from "@/components/ui/KhTooltip"
@@ -42,9 +42,7 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
 
   const color = avatarColor(family.id)
   const sc = STATUS_COLORS[family.status] ?? STATUS_COLORS.Active
-  const sinceDate = new Date(family.created_at).toLocaleDateString("en-US", {
-    year: "numeric", month: "long", day: "numeric",
-  })
+  const sinceDate = formatDateLong(family.created_at)
   const primaryParent = family.parents[0]
   const primaryContact = primaryParent
     ? `${primaryParent.firstname} ${primaryParent.lastname}`
@@ -164,7 +162,7 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
                   fontFamily: "var(--kh-font-serif)", fontSize: 22, marginTop: 4, lineHeight: 1,
                   color: family.balance > 0 ? "#C0392B" : "var(--kh-sage)",
                 }}>
-                  ${family.balance.toFixed(2)}
+                  {formatMoney(family.balance, "$")}
                 </div>
                 <div style={{ fontSize: 11, color: "var(--kh-ink-400)", marginTop: 2 }}>since {sinceDate}</div>
               </div>

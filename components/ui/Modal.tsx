@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react"
 import type { ReactNode } from "react"
+import { DateInput } from "./DateInput"
 
 type Props = {
   open: boolean
@@ -14,9 +15,11 @@ type Props = {
   width?: number
   children: ReactNode
   footer?: ReactNode
+  /** Replaces the default "Esc to close" hint on the left of the footer. */
+  footerLeft?: ReactNode
 }
 
-export function Modal({ open, onClose, title, sub, icon, iconBg = "#FEF0E8", iconColor = "#B24420", width = 560, children, footer }: Props) {
+export function Modal({ open, onClose, title, sub, icon, iconBg = "#FEF0E8", iconColor = "#B24420", width = 560, children, footer, footerLeft }: Props) {
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -109,9 +112,11 @@ export function Modal({ open, onClose, title, sub, icon, iconBg = "#FEF0E8", ico
             background: "var(--kh-ink-50)",
             flexShrink: 0,
           }}>
-            <span style={{ fontFamily: "var(--kh-font-mono)", fontSize: 11, color: "var(--kh-ink-400)" }}>
-              <kbd style={{ padding: "1px 5px", borderRadius: 4, border: "1px solid var(--kh-border)", fontSize: 10 }}>Esc</kbd> to close
-            </span>
+            {footerLeft ?? (
+              <span style={{ fontFamily: "var(--kh-font-mono)", fontSize: 11, color: "var(--kh-ink-400)" }}>
+                <kbd style={{ padding: "1px 5px", borderRadius: 4, border: "1px solid var(--kh-border)", fontSize: 10 }}>Esc</kbd> to close
+              </span>
+            )}
             <span style={{ flex: 1 }} />
             {footer}
           </div>
@@ -176,6 +181,28 @@ export function MInput(props: React.InputHTMLAttributes<HTMLInputElement> & { pr
       {pre && <span style={{ color: "var(--kh-ink-400)", fontSize: 12.5, fontFamily: "var(--kh-font-mono)", flexShrink: 0 }}>{pre}</span>}
       <input {...rest} style={{ border: "none", outline: "none", background: "transparent", font: "inherit", color: "inherit", width: "100%", ...style }} />
       {suf && <span style={{ color: "var(--kh-ink-400)", fontSize: 12.5, fontFamily: "var(--kh-font-mono)", flexShrink: 0 }}>{suf}</span>}
+    </div>
+  )
+}
+
+// ── Date input (always dd/mm/yyyy; value and onChange use ISO yyyy-mm-dd) ──
+export function MDateInput({ value, onChange, required, disabled, autoFocus }: {
+  value: string; onChange: (iso: string) => void; required?: boolean; disabled?: boolean; autoFocus?: boolean
+}) {
+  return (
+    <div style={{
+      display: "flex", alignItems: "center",
+      padding: "9px 11px", border: "1px solid var(--kh-border)",
+      borderRadius: 9, background: "var(--kh-bg)", fontSize: 13,
+      color: "var(--kh-ink-900)", transition: "border-color 120ms",
+    }}
+      onFocusCapture={(e) => (e.currentTarget.style.borderColor = "#D2592F")}
+      onBlurCapture={(e) => (e.currentTarget.style.borderColor = "var(--kh-border)")}
+    >
+      <DateInput
+        value={value} onChange={onChange} required={required} disabled={disabled} autoFocus={autoFocus}
+        style={{ border: "none", outline: "none", background: "transparent", font: "inherit", color: "inherit", width: "100%", padding: 0 }}
+      />
     </div>
   )
 }

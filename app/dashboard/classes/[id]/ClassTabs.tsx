@@ -18,6 +18,7 @@ import { Heart, MapPin, Clock, User, Pencil, X, Check, ChevronLeft, ChevronRight
 import { Spinner } from "@/components/ui/Spinner"
 import { KhTooltip } from "@/components/ui/KhTooltip"
 import { DocumentsTab } from "./DocumentsTab"
+import { formatAge, formatDate, initialsFromName } from "@/components/ui/helper"
 
 // ── Types for schedule JSON ────────────────────────────────────
 type DaySchedule = { opens: string; closes: string }
@@ -28,10 +29,6 @@ const DEFAULT_TIME = { opens: "08:00", closes: "17:30" }
 
 // ── Helpers ───────────────────────────────────────────────────
 
-function initials(name: string) {
-  return name.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase()
-}
-
 function Avatar({ name, size = 28 }: { name: string; size?: number }) {
   return (
     <span style={{
@@ -40,18 +37,9 @@ function Avatar({ name, size = 28 }: { name: string; size?: number }) {
       background: "var(--kh-peach-bg)", color: "var(--kh-peach-d)",
       fontSize: size * 0.38, fontWeight: 700, flexShrink: 0,
     }}>
-      {initials(name)}
+      {initialsFromName(name)}
     </span>
   )
-}
-
-function formatAge(dob: string): string {
-  const birth = new Date(dob)
-  const now = new Date()
-  const totalMonths =
-    (now.getFullYear() - birth.getFullYear()) * 12 + (now.getMonth() - birth.getMonth())
-  const years = Math.floor(totalMonths / 12)
-  return `${years}y`
 }
 
 const TABS = ["Roster", "Schedule", "Attendance", "Incidents", "Curriculum", "Checklist", "Progress", "Hub", "Documents"] as const
@@ -109,7 +97,7 @@ function RosterTab({ cls, roster, classId }: { cls: ClassWithRelations; roster: 
                   {r.gender}
                 </td>
                 <td style={{ padding: "11px 14px", borderBottom: "1px solid var(--kh-ink-50)", fontFamily: "var(--kh-font-mono)", fontSize: 11.5, color: "var(--kh-ink-600)", verticalAlign: "middle" }}>
-                  {new Date(r.date_of_birth).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
+                  {formatDate(r.date_of_birth)}
                 </td>
                 <td style={{ padding: "11px 14px", borderBottom: "1px solid var(--kh-ink-50)", fontFamily: "var(--kh-font-mono)", fontSize: 11.5, color: "var(--kh-ink-600)", verticalAlign: "middle" }}>
                   {formatAge(r.date_of_birth)}

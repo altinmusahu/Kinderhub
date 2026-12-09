@@ -5,6 +5,7 @@ import { Search } from "lucide-react"
 import type { KidAttendanceWithDetails, AttendanceStats } from "@/app/api/modules/kid_attendance/kid_attendance.types"
 import ExportAttendanceButton from "./ExportAttendanceButton"
 import { onAttendanceUpdated } from "@/lib/attendance-events"
+import { formatDateShort, formatTime, initialsFromName } from "@/components/ui/helper"
 
 type StaffOption = { id: string; name: string; lastname: string }
 
@@ -14,15 +15,6 @@ const STATUS_TONE: Record<string, { bg: string; color: string; label: string }> 
   late: { bg: "#FEF3E2", color: "#B07A1A", label: "Late" },
   out: { bg: "var(--kh-sage-bg)", color: "var(--kh-sage-d)", label: "Present" },
   absent: { bg: "#FDEAEA", color: "#C0392B", label: "Absent" },
-}
-
-function initials(name: string) {
-  return name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()
-}
-
-function fmtTime(iso: string | null) {
-  if (!iso) return null
-  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
 }
 
 export default function AttendanceTab({ classId }: { classId: string }) {
@@ -151,18 +143,18 @@ export default function AttendanceTab({ classId }: { classId: string }) {
                       <td style={{ padding: "11px 14px", borderBottom: "1px solid var(--kh-ink-50)" }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
                           <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 24, height: 24, borderRadius: 7, background: "var(--kh-peach-bg)", color: "var(--kh-peach-d)", fontSize: 9.5, fontWeight: 700, flexShrink: 0 }}>
-                            {initials(r.kid_name ?? "?")}
+                            {initialsFromName(r.kid_name ?? "?")}
                           </span>
                           <span style={{ fontWeight: 600, color: "var(--kh-ink-900)" }}>{r.kid_name}</span>
                         </div>
                       </td>
                       <td style={{ padding: "11px 14px", borderBottom: "1px solid var(--kh-ink-50)", fontFamily: "var(--kh-font-mono)", fontSize: 11.5, color: "var(--kh-ink-600)" }}>
-                        {new Date(r.date).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}
+                        {formatDateShort(r.date)}
                       </td>
                       <td style={{ padding: "11px 14px", borderBottom: "1px solid var(--kh-ink-50)" }}>
                         {r.check_in ? (
                           <>
-                            <div style={{ fontFamily: "var(--kh-font-mono)", fontSize: 12, color: "var(--kh-ink-800)" }}>{fmtTime(r.check_in)}</div>
+                            <div style={{ fontFamily: "var(--kh-font-mono)", fontSize: 12, color: "var(--kh-ink-800)" }}>{formatTime(r.check_in, "")}</div>
                             <div style={{ fontSize: 10.5, color: "var(--kh-ink-400)" }}>by {r.checked_in_by_name ?? "—"}</div>
                           </>
                         ) : <span style={{ color: "var(--kh-ink-300)" }}>—</span>}
@@ -170,7 +162,7 @@ export default function AttendanceTab({ classId }: { classId: string }) {
                       <td style={{ padding: "11px 14px", borderBottom: "1px solid var(--kh-ink-50)" }}>
                         {r.check_out ? (
                           <>
-                            <div style={{ fontFamily: "var(--kh-font-mono)", fontSize: 12, color: "var(--kh-ink-800)" }}>{fmtTime(r.check_out)}</div>
+                            <div style={{ fontFamily: "var(--kh-font-mono)", fontSize: 12, color: "var(--kh-ink-800)" }}>{formatTime(r.check_out, "")}</div>
                             <div style={{ fontSize: 10.5, color: "var(--kh-ink-400)" }}>by {r.checked_out_by_name ?? "—"}</div>
                           </>
                         ) : <span style={{ color: "var(--kh-ink-300)" }}>—</span>}
@@ -179,7 +171,7 @@ export default function AttendanceTab({ classId }: { classId: string }) {
                         {r.check_out_to_name ? (
                           <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
                             <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 20, height: 20, borderRadius: 6, background: "var(--kh-peach-bg)", color: "var(--kh-peach-d)", fontSize: 8.5, fontWeight: 700, flexShrink: 0 }}>
-                              {initials(r.check_out_to_name)}
+                              {initialsFromName(r.check_out_to_name)}
                             </span>
                             <span style={{ fontSize: 12, color: "var(--kh-ink-800)" }}>{r.check_out_to_name}</span>
                           </div>

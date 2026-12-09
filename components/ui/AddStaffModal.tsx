@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { Modal, MField, MSection, MInput, MSelect, MToggle, MGrid, MBtn } from "./Modal"
+import { Modal, MField, MSection, MInput, MDateInput, MSelect, MToggle, MGrid, MBtn } from "./Modal"
 import { DepartmentSelect } from "./DepartmentSelect"
 
 export default function AddStaffModal({ triggerLabel = "+ Add staff" }: { triggerLabel?: string }) {
@@ -103,7 +103,7 @@ export default function AddStaffModal({ triggerLabel = "+ Add staff" }: { trigge
                 <MInput value={form.phone_number} onChange={e => set("phone_number", e.target.value)} placeholder="+1 (415) 555-0000" />
               </MField>
               <MField label="Date of birth">
-                <MInput type="date" value={form.date_of_birth} onChange={e => set("date_of_birth", e.target.value)} required />
+                <MDateInput value={form.date_of_birth} onChange={v => set("date_of_birth", v)} required />
               </MField>
               <MField label="Personal / ID number" optional colSpan={2}>
                 <MInput value={form.personal_number} onChange={e => set("personal_number", e.target.value)} placeholder="National ID or SSN" />

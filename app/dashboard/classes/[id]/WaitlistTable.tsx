@@ -4,22 +4,9 @@ import { useState, useTransition, useEffect } from "react"
 import { Trash2, Plus, X, Search } from "lucide-react"
 import type { WaitlistEntry } from "@/app/api/modules/waitlist/waitlist.types"
 import { Spinner } from "@/components/ui/Spinner"
+import { formatAge, formatDate, formatDateMedium, initials } from "@/components/ui/helper"
 
 type KidOption = { id: string; firstname: string; lastname: string; date_of_birth: string }
-
-function formatAge(dob: string): string {
-  const birth = new Date(dob)
-  const now = new Date()
-  const totalMonths =
-    (now.getFullYear() - birth.getFullYear()) * 12 + (now.getMonth() - birth.getMonth())
-  const years = Math.floor(totalMonths / 12)
-  const months = totalMonths % 12
-  return months > 0 ? `${years}y ${months}m` : `${years}y`
-}
-
-function initials(first = "", last = "") {
-  return `${first[0] ?? ""}${last[0] ?? ""}`.toUpperCase()
-}
 
 export default function WaitlistTable({
   classId,
@@ -195,13 +182,13 @@ export default function WaitlistTable({
                   </div>
                 </td>
                 <td style={{ padding: "10px 14px", borderBottom: "1px solid var(--kh-ink-50)", verticalAlign: "middle", fontFamily: "var(--kh-font-mono)", fontSize: 11.5, color: "var(--kh-ink-600)" }}>
-                  {e.date_of_birth ? new Date(e.date_of_birth).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—"}
+                  {formatDate(e.date_of_birth)}
                 </td>
                 <td style={{ padding: "10px 14px", borderBottom: "1px solid var(--kh-ink-50)", verticalAlign: "middle", fontFamily: "var(--kh-font-mono)", fontSize: 11.5, color: "var(--kh-ink-600)" }}>
-                  {e.date_of_birth ? formatAge(e.date_of_birth) : "—"}
+                  {formatAge(e.date_of_birth)}
                 </td>
                 <td style={{ padding: "10px 14px", borderBottom: "1px solid var(--kh-ink-50)", verticalAlign: "middle", fontFamily: "var(--kh-font-mono)", fontSize: 11, color: "var(--kh-ink-400)" }}>
-                  {new Date(e.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
+                  {formatDateMedium(e.created_at)}
                 </td>
                 <td style={{ padding: "10px 14px", borderBottom: "1px solid var(--kh-ink-50)", verticalAlign: "middle", width: 40 }}>
                   <button

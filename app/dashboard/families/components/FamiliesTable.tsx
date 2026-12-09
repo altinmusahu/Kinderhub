@@ -4,6 +4,7 @@ import { useMemo, useState } from "react"
 import Link from "next/link"
 import { DataTable, Column } from "@/app/components/dashboard/DataTable"
 import type { FamilyWithDetails } from "@/app/api/modules/families/families.types"
+import { formatMoney, formatMonthYear } from "@/components/ui/helper"
 
 const STATUS_COLORS: Record<string, { bg: string; color: string }> = {
   Active:   { bg: "#E8F5EC", color: "#3A8C50" },
@@ -101,13 +102,13 @@ function buildColumns(canDrillDown: boolean): Column<FamilyWithDetails>[] {
         color: f.balance > 0 ? "#C0392B" : "var(--kh-ink-700)",
         fontWeight: f.balance > 0 ? 600 : 400,
       }),
-      cell: (f) => `$${Number(f.balance).toFixed(2)}`,
+      cell: (f) => formatMoney(f.balance, "$"),
     },
     {
       key: "since",
       header: "Since",
       cellStyle: { fontSize: 12, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)" },
-      cell: (f) => new Date(f.created_at).toLocaleDateString("en-US", { year: "numeric", month: "short" }),
+      cell: (f) => formatMonthYear(f.created_at),
     },
     {
       key: "actions",

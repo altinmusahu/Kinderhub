@@ -4,11 +4,7 @@ import { useState, useEffect, useTransition } from "react"
 import type { WorkTrackingRow } from "./types"
 import { DepartmentSelectPlain } from "@/components/ui/DepartmentSelect"
 import { KhTooltip } from "@/components/ui/KhTooltip"
-
-function fmtDate(d: string | null) {
-  if (!d) return "Present"
-  return new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })
-}
+import { formatDateMedium } from "@/components/ui/helper"
 
 const fieldStyle: React.CSSProperties = {
   background: "var(--kh-ink-50)",
@@ -235,7 +231,7 @@ export function WorkHistoryModal({ userId, onClose }: { userId: string; onClose:
                           </div>
                         )}
                         <div style={{ fontSize: 11.5, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)" }}>
-                          {fmtDate(wt.start_date)} → {fmtDate(wt.end_date)}
+                          {formatDateMedium(wt.start_date, "Present")} → {formatDateMedium(wt.end_date, "Present")}
                         </div>
                       </div>
                     </div>

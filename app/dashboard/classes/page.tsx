@@ -7,15 +7,7 @@ import MobileMenuButton from "@/app/components/dashboard/MobileMenuButton"
 import { AccessDenied } from "@/app/components/dashboard/AccessDenied"
 import { hasAnyAccess, getMyPermissionLevel } from "@/lib/permissions/can"
 import { getTenant } from "@/lib/get-tenant"
-
-function initials(name: string | null): string {
-  if (!name) return "?"
-  return name.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase()
-}
-
-function formatTime(t: string): string {
-  return t?.slice(0, 5) ?? t
-}
+import { formatClockTime, initialsFromName } from "@/components/ui/helper"
 
 type DaySchedule = { opens: string; closes: string }
 
@@ -87,7 +79,7 @@ function ClassCard({ cls, color }: { cls: ClassWithRelations; color: string }) {
         {cls.location_name && <span>📍 {cls.location_name}</span>}
         {cls.schedule
           ? <span>🕐 {formatScheduleSummary(cls.schedule)}</span>
-          : <span>🕐 {formatTime(cls.starts_at)}–{formatTime(cls.ends_at)}</span>
+          : <span>🕐 {formatClockTime(cls.starts_at)}–{formatClockTime(cls.ends_at)}</span>
         }
       </div>
 
@@ -108,7 +100,7 @@ function ClassCard({ cls, color }: { cls: ClassWithRelations; color: string }) {
           <div style={{ fontSize: 10, fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em", color: "var(--kh-ink-400)", marginBottom: 5 }}>Lead</div>
           <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--kh-ink-700)" }}>
             <span className="kh-avatar" style={{ background: color + "22", color, width: 22, height: 22, fontSize: 9 }}>
-              {initials(cls.lead_name)}
+              {initialsFromName(cls.lead_name)}
             </span>
             {cls.lead_name ?? "—"}
           </div>
@@ -118,7 +110,7 @@ function ClassCard({ cls, color }: { cls: ClassWithRelations; color: string }) {
           {cls.assistant_name ? (
             <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--kh-ink-700)" }}>
               <span className="kh-avatar" style={{ background: color + "22", color, width: 22, height: 22, fontSize: 9 }}>
-                {initials(cls.assistant_name)}
+                {initialsFromName(cls.assistant_name)}
               </span>
               {cls.assistant_name}
             </div>

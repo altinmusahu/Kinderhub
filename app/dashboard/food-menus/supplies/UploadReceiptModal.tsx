@@ -5,6 +5,7 @@ import { Camera, Plus, Trash2, X, Check, AlertTriangle, Sparkles } from "lucide-
 import { Spinner } from "@/components/ui/Spinner"
 import type { FoodSupplyWithDetails } from "@/app/api/modules/food_supplies/food_supplies.types"
 import type { ParsedReceipt } from "@/app/api/modules/food_supplies/food_supplies.parser"
+import { formatMoney } from "@/components/ui/helper"
 
 type LocationOption = { id: string; name: string }
 
@@ -348,7 +349,7 @@ export function UploadReceiptModal({
             }}>
               <div>
                 <div style={{ fontSize: 10.5, color: "var(--kh-ink-400)", textTransform: "uppercase", letterSpacing: ".05em" }}>Items sum</div>
-                <div style={{ fontSize: 15, fontWeight: 600, color: "var(--kh-ink-800)" }}>${itemsSum.toFixed(2)}</div>
+                <div style={{ fontSize: 15, fontWeight: 600, color: "var(--kh-ink-800)" }}>{formatMoney(itemsSum, "$")}</div>
               </div>
               <div>
                 <div style={{ fontSize: 10.5, color: "var(--kh-ink-400)", textTransform: "uppercase", letterSpacing: ".05em" }}>Receipt total *</div>
@@ -362,7 +363,7 @@ export function UploadReceiptModal({
               {mismatch && (
                 <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "var(--kh-pink-d)" }}>
                   <AlertTriangle size={13} />
-                  Off by ${Math.abs(itemsSum - (receiptTotal ?? 0)).toFixed(2)} — check your rows
+                  Off by {formatMoney(Math.abs(itemsSum - (receiptTotal ?? 0)), "$")} — check your rows
                 </div>
               )}
             </div>

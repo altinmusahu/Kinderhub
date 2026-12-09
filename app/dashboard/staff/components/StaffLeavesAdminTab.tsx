@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { avatarColor, initials } from "@/components/ui/helper"
+import { avatarColor, formatDateRange, formatDateShort, formatMonthYear, initials } from "@/components/ui/helper"
 import { EditBalanceModal } from "./EditBalanceModal"
 import type { LeaveRequestWithUser, LeaveSummary, LeaveType, TenantLeaveSummary } from "@/app/api/modules/leave_requests/leave_requests.types"
 import type { UserWithWorkTrackingAndDepartment } from "@/app/api/modules/user/user.types"
@@ -31,14 +31,6 @@ function StatusBadge({ status }: { status: string }) {
       {status.charAt(0).toUpperCase() + status.slice(1)}
     </span>
   )
-}
-
-function fmtDate(d: string) {
-  return new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" })
-}
-
-function fmtDateRange(start: string, end: string) {
-  return start === end ? fmtDate(start) : `${fmtDate(start)} – ${fmtDate(end)}`
 }
 
 const statTile: React.CSSProperties = {
@@ -189,7 +181,7 @@ export function StaffLeavesAdminTab({ staff, initialRequests, initialSummary, vi
 
       <div style={{ display: "flex", gap: 12, marginBottom: 18 }}>
         <StatTile label="Pending requests" value={summary.pending} sub="tenant-wide" accent={summary.pending > 0 ? "#C88F1A" : undefined} />
-        <StatTile label="Approved this month" value={summary.approvedThisMonth} sub={new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" })} />
+        <StatTile label="Approved this month" value={summary.approvedThisMonth} sub={formatMonthYear(new Date())} />
         <StatTile label="On leave today" value={summary.onLeaveToday} sub="across both houses" />
         <StatTile label="Requested this year" value={summary.requestedThisYear} sub="days · all types" />
       </div>
@@ -284,7 +276,7 @@ export function StaffLeavesAdminTab({ staff, initialRequests, initialSummary, vi
                         </div>
                       </td>
                       <td style={{ color: "var(--kh-ink-700)" }}>{LEAVE_TYPE_LABELS[row.leave_type]}</td>
-                      <td style={{ fontFamily: "var(--kh-font-mono)", fontSize: 12, color: "var(--kh-ink-600)" }}>{fmtDateRange(row.start_date, row.end_date)}</td>
+                      <td style={{ fontFamily: "var(--kh-font-mono)", fontSize: 12, color: "var(--kh-ink-600)" }}>{formatDateRange(row.start_date, row.end_date)}</td>
                       <td style={{ color: "var(--kh-ink-600)" }}>{row.total_days}</td>
                       <td>
                         <StatusBadge status={row.status} />
@@ -293,7 +285,7 @@ export function StaffLeavesAdminTab({ staff, initialRequests, initialSummary, vi
                         )}
                       </td>
                       <td style={{ fontSize: 12, color: "var(--kh-ink-500)", maxWidth: 200 }}>{row.reason || "—"}</td>
-                      <td style={{ fontSize: 12, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)" }}>{fmtDate(row.created_at)}</td>
+                      <td style={{ fontSize: 12, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)" }}>{formatDateShort(row.created_at)}</td>
                       <td>
                         {row.status === "pending" ? (
                           <ReviewButtons row={row} onReview={(id, status) => handleReview(row.user_id, id, status)} />

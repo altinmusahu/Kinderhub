@@ -4,6 +4,7 @@ import { useState, useTransition } from "react"
 import { Modal, MField, MInput, MSelect, MBtn } from "@/components/ui/Modal"
 import { EditBalanceModal } from "@/app/dashboard/staff/components/EditBalanceModal"
 import type { LeaveRequest, LeaveRequestWithUser, LeaveSummary, LeaveType } from "@/app/api/modules/leave_requests/leave_requests.types"
+import { formatDateRange, formatDateShort } from "@/components/ui/helper"
 
 // These roles must never see the balance editor, full stop — not derived from the
 // permission-level system, since editing vacation entitlement is not something any
@@ -35,19 +36,6 @@ function StatusBadge({ status }: { status: string }) {
       {status.charAt(0).toUpperCase() + status.slice(1)}
     </span>
   )
-}
-
-function fmtDate(d: string) {
-  return new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" })
-}
-
-function fmtDateRange(start: string, end: string) {
-  return start === end ? fmtDate(start) : `${fmtDate(start)} – ${fmtDate(end)}`
-}
-
-function fmtReviewedDate(d: string | null) {
-  if (!d) return "—"
-  return new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" })
 }
 
 const statTile: React.CSSProperties = {
@@ -248,14 +236,14 @@ export function LeavesTab({ userId, canReview, viewerRole }: { userId: string; c
                 {history.map(row => (
                   <tr key={row.id}>
                     <td style={{ fontWeight: 500, color: "var(--kh-ink-900)" }}>{LEAVE_TYPE_LABELS[row.leave_type]}</td>
-                    <td style={{ fontFamily: "var(--kh-font-mono)", fontSize: 12, color: "var(--kh-ink-600)" }}>{fmtDateRange(row.start_date, row.end_date)}</td>
+                    <td style={{ fontFamily: "var(--kh-font-mono)", fontSize: 12, color: "var(--kh-ink-600)" }}>{formatDateRange(row.start_date, row.end_date)}</td>
                     <td style={{ color: "var(--kh-ink-600)" }}>{row.total_days}</td>
                     <td><StatusBadge status={row.status} /></td>
                     <td style={{ fontSize: 12, color: "var(--kh-ink-500)", maxWidth: 220 }}>{row.reason || "—"}</td>
                     <td style={{ fontSize: 12, color: "var(--kh-ink-500)" }}>
                       {row.reviewer_name ? `${row.reviewer_name} ${row.reviewer_lastname ?? ""}`.trim() : "—"}
                     </td>
-                    <td style={{ fontSize: 12, color: "var(--kh-ink-400)" }}>{fmtReviewedDate(row.reviewed_at)}</td>
+                    <td style={{ fontSize: 12, color: "var(--kh-ink-400)" }}>{formatDateShort(row.reviewed_at)}</td>
                     <td>
                       {row.status === "pending" && (
                         <button

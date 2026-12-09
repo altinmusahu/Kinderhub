@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { CreditCard, Calendar, RefreshCw, DollarSign, CheckCircle2, Clock, ArrowUpRight, Sparkles } from "lucide-react"
 import { PLANS, getPlanByCode, getPlanByName, type PlanInfo } from "@/lib/plans"
 import { Spinner } from "@/components/ui/Spinner"
+import { formatDateLong, formatDateMedium, formatMoney } from "@/components/ui/helper"
 
 type DbPlan = {
   id: string
@@ -22,14 +23,6 @@ type Subscription = {
   auto_renew: boolean
   created_at: string
   subscription_plans: { id: string; Name: string; yearly_price: number } | null
-}
-
-function fmtLong(iso: string) {
-  return new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
-}
-
-function fmtShort(iso: string) {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
 }
 
 function daysUntil(iso: string) {
@@ -84,7 +77,7 @@ function PlanCard({ dbPlan, isUpgrade, isDowngrade }: { dbPlan: DbPlan; isUpgrad
       )}
 
       <div style={{ fontFamily: "var(--kh-font-serif)", fontSize: 24, color: "var(--kh-ink-900)", marginBottom: 12 }}>
-        ${Number(dbPlan.yearly_price).toFixed(0)}
+        {formatMoney(dbPlan.yearly_price, "$", 0)}
         <span style={{ fontSize: 12, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-sans)", marginLeft: 4 }}>/year</span>
       </div>
 
@@ -208,7 +201,7 @@ export default function BillingPlanPage() {
                     </div>
                   )}
                   <div style={{ fontSize: 13, color: "var(--kh-ink-500)", marginTop: 2 }}>
-                    ${Number(sub.price_at_purchase).toFixed(2)} / year
+                    {formatMoney(sub.price_at_purchase, "$")} / year
                   </div>
                 </div>
               </div>
@@ -221,11 +214,11 @@ export default function BillingPlanPage() {
                 <div style={{ height: "100%", width: `${pct}%`, borderRadius: 99, background: barColor, transition: "width .4s" }} />
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: "var(--kh-ink-400)", marginTop: 6 }}>
-                <span>{fmtShort(sub.starts_at)}</span>
+                <span>{formatDateMedium(sub.starts_at)}</span>
                 <span style={{ color: days <= 30 ? "#C0392B" : "var(--kh-ink-400)", fontWeight: days <= 30 ? 600 : 400 }}>
                   {days > 0 ? `${days} day${days !== 1 ? "s" : ""} remaining` : "Expired"}
                 </span>
-                <span>{fmtShort(sub.ends_at)}</span>
+                <span>{formatDateMedium(sub.ends_at)}</span>
               </div>
             </div>
 
@@ -240,9 +233,9 @@ export default function BillingPlanPage() {
           {/* ── Stat cards ── */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(180px,1fr))", gap: 10, marginBottom: 14 }}>
             {([
-              { icon: <DollarSign size={15} />, label: "Price / year",  value: `$${Number(sub.price_at_purchase).toFixed(2)}` },
-              { icon: <Calendar size={15} />,   label: "Started",       value: fmtLong(sub.starts_at) },
-              { icon: <Calendar size={15} />,   label: sub.auto_renew ? "Renews" : "Expires", value: fmtLong(sub.ends_at) },
+              { icon: <DollarSign size={15} />, label: "Price / year",  value: formatMoney(sub.price_at_purchase, "$") },
+              { icon: <Calendar size={15} />,   label: "Started",       value: formatDateLong(sub.starts_at) },
+              { icon: <Calendar size={15} />,   label: sub.auto_renew ? "Renews" : "Expires", value: formatDateLong(sub.ends_at) },
               { icon: <RefreshCw size={15} />,  label: "Auto-renew",    value: sub.auto_renew ? "Enabled" : "Disabled" },
             ] as { icon: React.ReactNode; label: string; value: string }[]).map(({ icon, label, value }) => (
               <div key={label} className="kh-card" style={{ padding: "13px 15px", display: "flex", alignItems: "flex-start", gap: 10 }}>

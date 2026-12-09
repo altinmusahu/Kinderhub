@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react"
 import type { DocRow } from "./types"
+import { formatDateMedium } from "@/components/ui/helper"
 
 function fileName(url: string) {
   const withoutQuery = url.split("?")[0]
@@ -146,7 +147,7 @@ export function DocumentsTab({ userId, familyId, title, canEdit = true }: { user
                   {fileName(doc.file_url)}
                 </div>
                 <div style={{ fontSize: 11, color: "var(--kh-ink-400)", marginTop: 2, fontFamily: "var(--kh-font-mono)" }}>
-                  {new Date(doc.created_at).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}
+                  {formatDateMedium(doc.created_at)}
                 </div>
               </div>
               <a href={doc.file_url} target="_blank" rel="noopener noreferrer" className="kh-btn" style={{ fontSize: 12, textDecoration: "none", flexShrink: 0 }}>

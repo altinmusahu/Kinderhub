@@ -4,10 +4,7 @@ import { useEffect, useState } from "react"
 import { X } from "lucide-react"
 import { Spinner } from "@/components/ui/Spinner"
 import type { FoodSupplyWithDetails, FoodSupplyWithItems } from "@/app/api/modules/food_supplies/food_supplies.types"
-
-function fmtMoney(n: number): string {
-  return `$${Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-}
+import { formatMoney } from "@/components/ui/helper"
 
 export function ReceiptViewer({ supply, onClose }: { supply: FoodSupplyWithDetails; onClose: () => void }) {
   const [detail, setDetail] = useState<FoodSupplyWithItems | null>(null)
@@ -63,14 +60,14 @@ export function ReceiptViewer({ supply, onClose }: { supply: FoodSupplyWithDetai
                       <tr key={item.id} style={{ borderTop: "1px solid var(--kh-ink-50)" }}>
                         <td style={{ padding: "6px 0", color: "var(--kh-ink-800)" }}>{item.item_name}</td>
                         <td style={{ padding: "6px 0", textAlign: "right", color: "var(--kh-ink-500)" }}>{item.quantity ?? "—"} {item.unit ?? ""}</td>
-                        <td style={{ padding: "6px 0", textAlign: "right", fontWeight: 600, color: "var(--kh-ink-900)" }}>{fmtMoney(item.line_total)}</td>
+                        <td style={{ padding: "6px 0", textAlign: "right", fontWeight: 600, color: "var(--kh-ink-900)" }}>{formatMoney(item.line_total, "$")}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
                 <div style={{ display: "flex", justifyContent: "space-between", marginTop: 14, paddingTop: 10, borderTop: "1px solid var(--kh-ink-100)" }}>
                   <span style={{ fontSize: 13, fontWeight: 600, color: "var(--kh-ink-900)" }}>Total</span>
-                  <span style={{ fontSize: 15, fontWeight: 700, color: "var(--kh-ink-900)" }}>{fmtMoney(supply.total_cost)}</span>
+                  <span style={{ fontSize: 15, fontWeight: 700, color: "var(--kh-ink-900)" }}>{formatMoney(supply.total_cost, "$")}</span>
                 </div>
                 <div style={{ fontSize: 11.5, color: "var(--kh-ink-400)", marginTop: 6 }}>Logged by {supply.created_by_name ?? "Unknown"}</div>
               </div>

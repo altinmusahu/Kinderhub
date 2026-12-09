@@ -9,6 +9,7 @@ import {
   PanelLeftClose, PanelLeftOpen, X, Utensils, LogOut,
 } from "lucide-react"
 import type { PermissionLevel, ResourceKey } from "@/lib/permissions/resources"
+import { initialsFromName } from "@/components/ui/helper"
 
 function ArchMarkSVG({ size = 32 }: { size?: number }) {
   const W = 120, H = 132
@@ -71,13 +72,6 @@ function resolveBadge(badge: number | "families" | "staff" | "classes" | null, n
   if (badge === null) return null
   if (typeof badge === "number") return badge
   return navCounts[badge]
-}
-
-function initialsFromName(name: string): string {
-  const parts = name.trim().split(/\s+/)
-  const first = parts[0]?.[0] ?? ""
-  const last = parts.length > 1 ? parts[parts.length - 1][0] : ""
-  return `${first}${last}`.toUpperCase()
 }
 
 function SidebarAvatar({ name, avatarUrl }: { name: string; avatarUrl: string | null }) {

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { Printer, Users, Copy, X, Check } from "lucide-react"
 import { Spinner } from "@/components/ui/Spinner"
 import type { ClassMenuCell, MealType } from "@/app/api/modules/class_menus/class_menus.types"
+import { formatDateShort, formatTime } from "@/components/ui/helper"
 
 type ClassLight = { id: string; name: string }
 
@@ -91,7 +92,7 @@ export default function ClassMenusClient({ readOnly = false }: { readOnly?: bool
             : c
         ))
         if (saved.created_by_name) {
-          setLastEdited({ name: saved.created_by_name, at: new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) })
+          setLastEdited({ name: saved.created_by_name, at: formatTime(new Date()) })
         }
       }
     } finally {
@@ -139,7 +140,7 @@ export default function ClassMenusClient({ readOnly = false }: { readOnly?: bool
         <div>
           <h1 className="kh-h1">Class menus</h1>
           <p className="kh-sub" style={{ margin: "4px 0 0" }}>
-            Week of {new Date(weekStart + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })} · published menus show up in each family&apos;s app
+            Week of {formatDateShort(weekStart)} · published menus show up in each family&apos;s app
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, flexShrink: 0, alignItems: "center" }}>
@@ -187,7 +188,7 @@ export default function ClassMenusClient({ readOnly = false }: { readOnly?: bool
         <div className="kh-card kh-print-area" style={{ overflow: "hidden" }}>
           <div className="kh-print-only" style={{ padding: "16px 18px 0" }}>
             <div style={{ fontFamily: "var(--kh-font-serif)", fontSize: 20, color: "var(--kh-ink-900)" }}>
-              {activeClass?.name} — Week of {new Date(weekStart + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+              {activeClass?.name} — Week of {formatDateShort(weekStart)}
             </div>
           </div>
           <div className="kh-table-scroll">

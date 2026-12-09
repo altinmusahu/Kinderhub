@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import type { ContractTemplate } from "@/app/api/modules/contract_templates/contract_templates.types"
 import { Spinner } from "@/components/ui/Spinner"
+import { formatDate } from "@/components/ui/helper"
 
 type FormState = {
   name: string
@@ -320,7 +321,7 @@ export default function ContractTemplatesSettingsPage() {
                     )}
                   </td>
                   <td style={{ fontFamily: "var(--kh-font-mono)", fontSize: 11, color: "var(--kh-ink-400)" }}>
-                    {t.updated_at ? new Date(t.updated_at).toLocaleDateString() : "—"}
+                    {formatDate(t.updated_at)}
                   </td>
                   <td>
                     <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>

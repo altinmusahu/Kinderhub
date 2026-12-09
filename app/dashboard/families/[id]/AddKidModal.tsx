@@ -1,5 +1,6 @@
 "use client"
 
+import { DateInput } from "@/components/ui/DateInput"
 import { useState } from "react"
 import { X } from "lucide-react"
 import { MField, MSelect } from "@/components/ui/Modal"
@@ -104,15 +105,25 @@ export default function AddKidModal({ familyId, class_id, onClose, onSuccess }: 
                   <label style={{ fontSize: 11.5, fontWeight: 600, color: "var(--kh-ink-600)", textTransform: "uppercase", letterSpacing: ".05em" }}>
                     {label}{required && <span style={{ color: "var(--kh-peach)", marginLeft: 2 }}>*</span>}
                   </label>
-                  <input
-                    type={type}
-                    name={name}
-                    value={form[name as keyof typeof form]}
-                    onChange={handleChange}
-                    placeholder={placeholder}
-                    required={required}
-                    style={inputStyle}
-                  />
+                  {type === "date" ? (
+                    <DateInput
+                      name={name}
+                      value={form[name as keyof typeof form]}
+                      onChange={iso => setForm(prev => ({ ...prev, [name]: iso }))}
+                      required={required}
+                      style={inputStyle}
+                    />
+                  ) : (
+                    <input
+                      type={type}
+                      name={name}
+                      value={form[name as keyof typeof form]}
+                      onChange={handleChange}
+                      placeholder={placeholder}
+                      required={required}
+                      style={inputStyle}
+                    />
+                  )}
                 </div>
               ))}
 

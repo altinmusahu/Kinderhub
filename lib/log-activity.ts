@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { ActivitiesService } from "@/app/api/modules/activities/activities.service"
 import type { SessionPayload } from "@/lib/auth"
+import { formatDate } from "@/components/ui/helper"
 
 export type ActivityAction =
   | "added"
@@ -27,13 +28,6 @@ export type ActivityEntity =
   | "Class menu"
   | "Role"
   | "Leave request"
-
-function formatDate(date: Date): string {
-  const d = date.getDate().toString().padStart(2, "0")
-  const m = (date.getMonth() + 1).toString().padStart(2, "0")
-  const y = date.getFullYear()
-  return `${d}/${m}/${y}`
-}
 
 export async function logActivity(
   session: SessionPayload,

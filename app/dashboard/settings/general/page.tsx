@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { Save, Building2, MapPin, User, CreditCard } from "lucide-react"
 import { Spinner } from "@/components/ui/Spinner"
+import { formatDateMedium, formatMoney } from "@/components/ui/helper"
 
 type LegalInfo = {
   id: string
@@ -163,9 +164,9 @@ export default function GeneralSettingsPage() {
             {[
               ["Plan",       sub.subscription_plans?.Name ?? "—"],
               ["Status",     sub.status],
-              ["Starts",     new Date(sub.starts_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })],
-              ["Renews",     new Date(sub.ends_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })],
-              ["Price / yr", `$${Number(sub.price_at_purchase).toFixed(2)}`],
+              ["Starts",     formatDateMedium(sub.starts_at)],
+              ["Renews",     formatDateMedium(sub.ends_at)],
+              ["Price / yr", formatMoney(sub.price_at_purchase, "$")],
               ["Auto-renew", sub.auto_renew ? "Yes" : "No"],
             ].map(([label, value]) => (
               <div key={label} style={{ padding: "10px 14px", borderRadius: 10, background: "var(--kh-ink-50)", border: "1px solid var(--kh-border)" }}>

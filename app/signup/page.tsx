@@ -1,5 +1,6 @@
 "use client"
 
+import { DateInput } from "@/components/ui/DateInput"
 import { useState, Suspense } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
@@ -273,11 +274,10 @@ function SignupForm() {
 
           <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
             <label style={labelStyle}>Date of Birth</label>
-            <input
-              type="date"
+            <DateInput
               name="date_of_birth"
               value={formData.date_of_birth}
-              onChange={handleChange}
+              onChange={iso => setFormData(prev => ({ ...prev, date_of_birth: iso }))}
               required
               style={inputStyle}
             />

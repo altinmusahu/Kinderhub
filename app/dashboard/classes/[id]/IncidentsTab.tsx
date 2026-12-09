@@ -5,6 +5,7 @@ import { AlertTriangle, Plus, Trash2, X } from "lucide-react"
 import type { Kids } from "@/app/api/modules/kids/kids.types"
 import type { IncidentWithDetails } from "@/app/api/modules/incidents/incidents.types"
 import { Spinner } from "@/components/ui/Spinner"
+import { formatDateTime, initialsFromName } from "@/components/ui/helper"
 
 const INCIDENT_TYPES = ["Injury", "Illness", "Behavior", "Allergy reaction", "Other"]
 const SEVERITIES = ["Low", "Medium", "High"] as const
@@ -13,14 +14,6 @@ const SEVERITY_TONE: Record<string, { bg: string; color: string }> = {
   Low: { bg: "var(--kh-sage-bg)", color: "var(--kh-sage-d)" },
   Medium: { bg: "#FEF3E2", color: "#B07A1A" },
   High: { bg: "#FDEAEA", color: "#C0392B" },
-}
-
-function initials(name: string) {
-  return name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()
-}
-
-function formatDateTime(iso: string) {
-  return new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
 }
 
 function ReportIncidentForm({
@@ -210,7 +203,7 @@ export default function IncidentsTab({ classId, roster, readOnly = false, canDel
             <div key={inc.id} className="kh-card" style={{ padding: "14px 16px", borderColor: inc.severity === "High" ? "var(--kh-pink-l)" : undefined }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 26, height: 26, borderRadius: 7, background: "var(--kh-peach-bg)", color: "var(--kh-peach-d)", fontSize: 10, fontWeight: 700, flexShrink: 0 }}>
-                  {initials(inc.kid_name ?? "?")}
+                  {initialsFromName(inc.kid_name ?? "?")}
                 </span>
                 <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--kh-ink-900)" }}>{inc.kid_name ?? "Unknown child"}</span>
                 <span style={{ fontSize: 11.5, color: "var(--kh-ink-500)" }}>{inc.incident_type}</span>

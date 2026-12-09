@@ -5,6 +5,7 @@ import { CalendarDays, ChevronDown, ChevronUp, Plus, Trash2, BookOpen } from "lu
 import type { ClassCurriculumWithCreator } from "@/app/api/modules/class_curriculum/class_curriculum.types"
 import type { ClassCurriculumItem } from "@/app/api/modules/class_curriculum_items/class_curriculum_items.types"
 import { Spinner } from "@/components/ui/Spinner"
+import { formatDateMedium } from "@/components/ui/helper"
 
 const PERIOD_TYPES = ["week", "month", "term"] as const
 const LEARNING_DOMAINS = ["Motor skills", "Language", "Cognitive", "Social-emotional", "Creative arts"]
@@ -13,10 +14,6 @@ const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
 const STATUS_TONE: Record<string, { bg: string; color: string; dot: string }> = {
   draft: { bg: "var(--kh-ink-50)", color: "var(--kh-ink-500)", dot: "var(--kh-ink-300)" },
   published: { bg: "var(--kh-sage-bg)", color: "var(--kh-sage-d)", dot: "var(--kh-sage)" },
-}
-
-function fmtDate(d: string) {
-  return new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
 }
 
 function NewPeriodForm({ classId, onCreated, onCancel }: { classId: string; onCreated: (p: ClassCurriculumWithCreator) => void; onCancel: () => void }) {
@@ -265,8 +262,8 @@ function PeriodCard({
           {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
         </button>
         <span style={{ fontSize: 11, fontWeight: 600, color: "var(--kh-ink-500)", background: "var(--kh-ink-50)", borderRadius: 999, padding: "2px 8px", textTransform: "capitalize" }}>{period.period_type}</span>
-        <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--kh-ink-900)" }}>{period.title || `${fmtDate(period.period_start)} – ${fmtDate(period.period_end)}`}</span>
-        <span style={{ fontSize: 11.5, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)" }}>{fmtDate(period.period_start)} – {fmtDate(period.period_end)}</span>
+        <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--kh-ink-900)" }}>{period.title || `${formatDateMedium(period.period_start)} – ${formatDateMedium(period.period_end)}`}</span>
+        <span style={{ fontSize: 11.5, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)" }}>{formatDateMedium(period.period_start)} – {formatDateMedium(period.period_end)}</span>
         {period.theme && <span style={{ fontSize: 11.5, color: "var(--kh-peach-d)" }}>{period.theme}</span>}
         <div style={{ flex: 1 }} />
         {readOnly ? (
@@ -301,7 +298,7 @@ function PeriodCard({
             items.map((item, i) => (
               <div key={item.id} style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 0", borderTop: i === 0 ? "none" : "1px solid var(--kh-ink-50)" }}>
                 <span style={{ fontSize: 11, fontWeight: 600, color: "var(--kh-ink-500)", fontFamily: "var(--kh-font-mono)", width: 70, flexShrink: 0, marginTop: 2 }}>
-                  {item.day_of_week ?? (item.specific_date ? fmtDate(item.specific_date) : "—")}
+                  {item.day_of_week ?? (item.specific_date ? formatDateMedium(item.specific_date) : "—")}
                 </span>
                 <div style={{ flex: 1 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>

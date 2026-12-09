@@ -8,6 +8,7 @@ import { KhTooltip } from "@/components/ui/KhTooltip"
 import { Spinner } from "@/components/ui/Spinner"
 import { PermissionMatrix } from "@/app/dashboard/settings/roles/PermissionMatrix"
 import type { RoleWithPermissions } from "@/app/api/modules/roles/roles.types"
+import { formatMonthYear, initials } from "@/components/ui/helper"
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -35,10 +36,6 @@ type StaffMember = {
 const TONE_COLORS = ["#D2592F","#E8866A","#7FA06A","#D97F8C","#C9AE4E","#8FB7C9","#A07FC9","#6BA07C"]
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-function initials(name: string, lastname: string) {
-  return `${name[0] ?? ""}${lastname[0] ?? ""}`.toUpperCase()
-}
 
 function toneColor(index: number) {
   return TONE_COLORS[index % TONE_COLORS.length]
@@ -346,7 +343,7 @@ export default function TeamPage() {
                       </span>
                     </td>
                     <td style={{ fontFamily: "var(--kh-font-mono)", fontSize: 11.5, color: "var(--kh-ink-400)" }}>
-                      {new Date(m.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" })}
+                      {formatMonthYear(m.created_at)}
                     </td>
                     <td>
                       <Link

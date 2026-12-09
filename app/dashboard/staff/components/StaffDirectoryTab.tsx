@@ -3,15 +3,9 @@
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { DataTable, Column } from "@/app/components/dashboard/DataTable"
-import { avatarColor, initials } from "@/components/ui/helper"
+import { avatarColor, formatDate, formatMoney, initials } from "@/components/ui/helper"
 import { DepartmentFilterPills } from "./DepartmentFilterPills"
 import type { UserWithWorkTrackingAndDepartment } from "@/app/api/modules/user/user.types"
-
-function fmtSalary(salary: number | null, symbol: string | null) {
-  if (salary === null) return "—"
-  const amount = Number(salary).toLocaleString("en-US", { maximumFractionDigits: 0 })
-  return symbol ? `${symbol}${amount}` : amount
-}
 
 export function StaffDirectoryTab({ staff }: { staff: UserWithWorkTrackingAndDepartment[] }) {
   const [activeDept, setActiveDept] = useState<string | null>(null)
@@ -100,13 +94,13 @@ export function StaffDirectoryTab({ staff }: { staff: UserWithWorkTrackingAndDep
       key: "created_at",
       header: "Joined",
       cellStyle: { fontSize: 12, color: "var(--kh-ink-400)" },
-      cell: (s) => new Date(s.created_at).toLocaleDateString(),
+      cell: (s) => formatDate(s.created_at),
     },
     {
       key: "pay",
       header: "Pay",
       cellStyle: { fontSize: 13, color: "var(--kh-ink-700)", fontFamily: "var(--kh-font-mono)" },
-      cell: (s) => fmtSalary(s.salary, s.salary_symbol),
+      cell: (s) => formatMoney(s.salary, s.salary_symbol, 0),
     },
     {
       key: "actions",

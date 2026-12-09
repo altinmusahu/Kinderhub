@@ -4,6 +4,7 @@ import { Fragment } from "react"
 import { Check, Minus } from "lucide-react"
 import PublicLayout from "@/app/components/landing/PublicLayout"
 import { SubscriptionPlanService } from "@/app/api/modules/subscription_plans/subscription_plans.service"
+import { formatMoney } from "@/components/ui/helper"
 
 export const metadata: Metadata = {
   title: "Pricing",
@@ -203,7 +204,7 @@ export default async function PricingPage() {
                           className={`text-5xl leading-none ${highlight ? "text-[#F3EADA]" : "text-[#2A2018]"}`}
                           style={{ fontFamily: "var(--font-instrument-serif)" }}
                         >
-                          ${plan.yearly_price.toFixed(0)}
+                          {formatMoney(plan.yearly_price, "$", 0)}
                         </span>
                         <span
                           className={`text-xs mb-1 ml-1 tracking-wider ${highlight ? "text-[#F0A878]" : "text-[#5B4D3F]"}`}

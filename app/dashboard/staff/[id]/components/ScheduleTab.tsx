@@ -2,10 +2,7 @@
 
 import { useState } from "react"
 import type { ClassRow } from "./types"
-
-function fmt(t: string) {
-  return t ? t.slice(0, 5) : "—"
-}
+import { formatClockTime } from "@/components/ui/helper"
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"]
 
@@ -56,8 +53,8 @@ export function ScheduleTab({ userId }: { userId: string }) {
         {classes.map(cls => (
           <div key={cls.id} style={{ display: "grid", gridTemplateColumns: `80px repeat(${DAYS.length}, 1fr)`, borderBottom: "1px solid var(--kh-border-soft)" }}>
             <div style={{ padding: "12px", borderRight: "1px solid var(--kh-border)", display: "flex", flexDirection: "column", justifyContent: "center" }}>
-              <div style={{ fontSize: 11, fontFamily: "var(--kh-font-mono)", color: "var(--kh-ink-500)" }}>{fmt(cls.starts_at)}</div>
-              <div style={{ fontSize: 10, fontFamily: "var(--kh-font-mono)", color: "var(--kh-ink-300)" }}>{fmt(cls.ends_at)}</div>
+              <div style={{ fontSize: 11, fontFamily: "var(--kh-font-mono)", color: "var(--kh-ink-500)" }}>{formatClockTime(cls.starts_at)}</div>
+              <div style={{ fontSize: 10, fontFamily: "var(--kh-font-mono)", color: "var(--kh-ink-300)" }}>{formatClockTime(cls.ends_at)}</div>
             </div>
             {DAYS.map(d => (
               <div key={d} style={{ borderLeft: "1px solid var(--kh-border-soft)", padding: "10px 12px" }}>
@@ -86,7 +83,7 @@ export function ScheduleTab({ userId }: { userId: string }) {
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
                 <span style={{ color: "var(--kh-ink-400)" }}>Time</span>
-                <span style={{ color: "var(--kh-ink-700)", fontFamily: "var(--kh-font-mono)", fontSize: 11.5 }}>{fmt(cls.starts_at)} – {fmt(cls.ends_at)}</span>
+                <span style={{ color: "var(--kh-ink-700)", fontFamily: "var(--kh-font-mono)", fontSize: 11.5 }}>{formatClockTime(cls.starts_at)} – {formatClockTime(cls.ends_at)}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
                 <span style={{ color: "var(--kh-ink-400)" }}>Capacity</span>

@@ -9,6 +9,7 @@ import EditParentButton from "./EditParentButton"
 import { KhTooltip } from "@/components/ui/KhTooltip"
 import { DocumentsTab } from "../../staff/[id]/components/DocumentsTab"
 import AddKidButton from "./AddKidButton"
+import { ageYears, formatDate, formatDateMedium, formatMoney, formatMonthYear } from "@/components/ui/helper"
 
 const BILLING_FIELD_TOOLTIPS: Record<string, string> = {
   "Plan": "The child's attendance schedule, e.g. Full-time or Part-time on specific days — not a billing tier.",
@@ -18,11 +19,6 @@ const BILLING_FIELD_TOOLTIPS: Record<string, string> = {
 
 const TABS = ["Overview", "Parents", "Billing", "Documents", "Activity"] as const
 type Tab = typeof TABS[number]
-
-function age(dob: string) {
-  const diff = Date.now() - new Date(dob).getTime()
-  return Math.floor(diff / (1000 * 60 * 60 * 24 * 365.25))
-}
 
 function ChildrenCard({ kids, familyId, canEdit }: { kids: FamilyKid[]; familyId: string; canEdit: boolean }) {
   return (
@@ -55,7 +51,7 @@ function ChildrenCard({ kids, familyId, canEdit }: { kids: FamilyKid[]; familyId
                   {k.firstname} {k.lastname}
                 </div>
                 <div style={{ fontSize: 11.5, color: "var(--kh-ink-500)", marginTop: 2 }}>
-                  {k.date_of_birth ? `${age(k.date_of_birth)} yrs · Born ${new Date(k.date_of_birth).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : "—"}
+                  {k.date_of_birth ? `${ageYears(k.date_of_birth)} yrs · Born ${formatDate(k.date_of_birth)}` : "—"}
                 </div>
               </div>
               {k.personal_number && (
@@ -198,7 +194,7 @@ function ParentsCard({ parents, familyId, showButton }: { parents: FamilyParent[
                   ["Email", p.email || "—"],
                   ["Work phone", p.work_phone_number || "—"],
                   ["Address", p.address || "—"],
-                  ["Date of birth", p.date_of_birth ? new Date(p.date_of_birth).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—"],
+                  ["Date of birth", formatDate(p.date_of_birth)],
                   ["Personal No.", p.personal_number || "—"],
                 ].map(([label, value]) => (
                   <div key={label}>
@@ -230,8 +226,8 @@ function BillingCard({ family }: { family: FamilyDetail }) {
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         {[
           ["Plan", family.plan],
-          ["Balance due", `$${family.balance.toFixed(2)}`],
-          ["Since", new Date(family.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" })],
+          ["Balance due", formatMoney(family.balance, "$")],
+          ["Since", formatMonthYear(family.created_at)],
           ["Status", family.status],
         ].map(([label, value]) => (
           <div key={label} style={{ padding: "10px 14px", borderRadius: 10, background: "var(--kh-ink-50)", border: "1px solid var(--kh-border)" }}>
@@ -319,7 +315,7 @@ function ActivityTab({ familyId }: { familyId: string }) {
                   <strong>{t.kid_name}</strong> was on the waitlist for <strong>{t.waitlisted_class_name}</strong>, but is now enrolled in <strong>{t.current_class_name}</strong>.
                 </div>
                 <div style={{ fontSize: 11, color: "var(--kh-ink-400)", marginTop: 4, fontFamily: "var(--kh-font-mono)" }}>
-                  Waitlisted {new Date(t.waitlisted_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                  Waitlisted {formatDateMedium(t.waitlisted_at)}
                 </div>
               </div>
             </div>

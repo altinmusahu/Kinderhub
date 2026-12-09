@@ -3,15 +3,7 @@
 import { useEffect, useState, useTransition } from "react"
 import type { SalaryRow } from "./types"
 import type { Currency } from "@/app/api/modules/currency/currency.types"
-
-function fmtDate(d: string) {
-  return new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })
-}
-
-function fmtMoney(n: number, symbol?: string) {
-  const amount = Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  return symbol ? `${symbol}${amount}` : amount
-}
+import { formatDateMedium, formatMoney } from "@/components/ui/helper"
 
 const fieldStyle: React.CSSProperties = {
   background: "var(--kh-ink-50)", border: "1px solid var(--kh-border)", borderRadius: 6,
@@ -172,9 +164,9 @@ export function SalaryTab({ userId }: { userId: string }) {
         }}>
           <div>
             <div style={{ fontSize: 10.5, color: "#B24420", textTransform: "uppercase", letterSpacing: ".05em" }}>Current salary</div>
-            <div style={{ fontFamily: "var(--kh-font-serif)", fontSize: 26, color: "#7A2810", marginTop: 4 }}>{fmtMoney(current.salary, current.symbol)}</div>
+            <div style={{ fontFamily: "var(--kh-font-serif)", fontSize: 26, color: "#7A2810", marginTop: 4 }}>{formatMoney(current.salary, current.symbol)}</div>
           </div>
-          <div style={{ fontSize: 12, color: "#B24420" }}>Effective {fmtDate(current.date)}</div>
+          <div style={{ fontSize: 12, color: "#B24420" }}>Effective {formatDateMedium(current.date)}</div>
         </div>
       )}
 
@@ -190,7 +182,7 @@ export function SalaryTab({ userId }: { userId: string }) {
           {rows.map(row => (
             <div key={row.id} className="kh-card" style={{ padding: "12px 16px", display: "flex", alignItems: "center", gap: 14 }}>
               <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, color: "var(--kh-ink-900)" }}>{fmtMoney(row.salary, row.symbol)}</div>
+                <div style={{ fontSize: 14, fontWeight: 600, color: "var(--kh-ink-900)" }}>{formatMoney(row.salary, row.symbol)}</div>
                 {row.is_active && (
                   <span style={{ fontSize: 10, fontWeight: 600, background: "#E8F5EC", color: "#3A8C50", borderRadius: 99, padding: "2px 8px" }}>
                     Current
@@ -198,7 +190,7 @@ export function SalaryTab({ userId }: { userId: string }) {
                 )}
               </div>
               <div style={{ fontSize: 11, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)", flexShrink: 0 }}>
-                {fmtDate(row.date)}
+                {formatDateMedium(row.date)}
               </div>
               <button
                 className="kh-btn"
