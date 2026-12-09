@@ -19,7 +19,7 @@ type Guardian = {
   has_legal_custody: boolean; custody_notes: string
   custody_file: File | null // uploaded to `documents` (parent_id) once the guardian exists — see handleSubmit
 }
-type Kid = { firstname: string; lastname: string; date_of_birth: string; gender: string; personal_number: string }
+type Kid = { firstname: string; lastname: string; date_of_birth: string; gender: string; personal_number: string; allergy: string; special: string }
 type ClassOption = { id: string; name: string; average_year: string; capacity: number; enrolled: number; lead_name: string | null; location_name: string | null }
 // Per-kid class assignment: class_id chosen, and whether it goes to waitlist
 type KidAssignment = { class_id: string; waitlist: boolean; note: string }
@@ -28,7 +28,7 @@ const emptyGuardian = (): Guardian => ({
   firstname: "", lastname: "", phone_number: "", address: "", pick_up: false, personal_number: "", date_of_birth: "",
   email: "", work_phone_number: "", has_legal_custody: false, custody_notes: "", custody_file: null,
 })
-const emptyKid = (): Kid => ({ firstname: "", lastname: "", date_of_birth: "", gender: "", personal_number: "" })
+const emptyKid = (): Kid => ({ firstname: "", lastname: "", date_of_birth: "", gender: "", personal_number: "", allergy: "", special: "" })
 const emptyAssignment = (): KidAssignment => ({ class_id: "", waitlist: false, note: "" })
 
 function StepRail({ active }: { active: number }) {
@@ -205,6 +205,8 @@ function close() {
             family_id: fam.id, firstname: k.firstname, lastname: k.lastname,
             date_of_birth: k.date_of_birth, gender: k.gender || "Other",
             personal_number: k.personal_number || null,
+            allergy: k.allergy.trim() || null,
+            special: k.special.trim() || null,
           }),
         })
         if (!kidRes.ok) { setError("Failed to create child."); return }
@@ -377,6 +379,12 @@ function close() {
                       </MField>
                       <MField label="Personal number" colSpan={2}>
                         <MInput value={k.personal_number} onChange={e => setK(i, "personal_number", e.target.value)} placeholder="ID number" />
+                      </MField>
+                      <MField label="Allergies" optional colSpan={3}>
+                        <MInput value={k.allergy} onChange={e => setK(i, "allergy", e.target.value)} placeholder="e.g. Peanuts, lactose, bee stings" />
+                      </MField>
+                      <MField label="Special needs / medical" optional colSpan={3}>
+                        <MInput value={k.special} onChange={e => setK(i, "special", e.target.value)} placeholder="e.g. Asthma inhaler, dietary needs, other notes" />
                       </MField>
                     </MGrid>
                   </div>

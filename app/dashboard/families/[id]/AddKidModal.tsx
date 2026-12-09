@@ -25,11 +25,19 @@ type FormState = {
   date_of_birth: string
   personal_number: string
   gender: string
+  allergy: string
+  special: string
 }
+
+const TEXTAREAS = [
+  { label: "Allergies",                 name: "allergy", placeholder: "e.g. Peanuts, lactose, bee stings" },
+  { label: "Special needs / medical",   name: "special", placeholder: "e.g. Asthma inhaler, dietary needs, other notes" },
+] as const
 
 export default function AddKidModal({ familyId, class_id, onClose, onSuccess }: Props) {
   const [form, setForm] = useState<FormState>({
     firstname: "", lastname: "", date_of_birth: "", personal_number: "", gender: "",
+    allergy: "", special: "",
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -122,6 +130,22 @@ export default function AddKidModal({ familyId, class_id, onClose, onSuccess }: 
                 </MSelect>
               </MField>
             </div>
+
+            {TEXTAREAS.map(({ label, name, placeholder }) => (
+              <div key={name} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <label style={{ fontSize: 11.5, fontWeight: 600, color: "var(--kh-ink-600)", textTransform: "uppercase", letterSpacing: ".05em" }}>
+                  {label}
+                </label>
+                <textarea
+                  name={name}
+                  value={form[name]}
+                  onChange={e => setForm(prev => ({ ...prev, [name]: e.target.value }))}
+                  placeholder={placeholder}
+                  rows={2}
+                  style={{ ...inputStyle, resize: "vertical", fontFamily: "inherit" }}
+                />
+              </div>
+            ))}
           </div>
 
           {error && (

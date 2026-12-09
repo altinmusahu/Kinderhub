@@ -7,6 +7,9 @@ export type Kids = {
   gender: string
   created_at: string
   class_id: string | null
+  family_id: string
+  allergy: string | null
+  special: string | null
 }
 
 export type KidWithClassIdNull = {
@@ -24,6 +27,8 @@ export type CreateKidsDto = {
   gender: string
   class_id: string | null
   tenant_id: string
+  allergy?: string | null
+  special?: string | null
 }
 
 export type UpdateKidsDto = Partial<CreateKidsDto>

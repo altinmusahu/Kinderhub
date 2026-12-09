@@ -8,7 +8,9 @@ export const createKidsSchema = z.object({
     personal_number: z.string().nullable().optional(),
     gender: z.string().min(1, "Gender is required"),
     class_id: z.string().nullable().optional(),
-    tenant_id: z.string().min(1, "Tenant is required")
+    tenant_id: z.string().min(1, "Tenant is required"),
+    allergy: z.string().nullable().optional(),
+    special: z.string().nullable().optional(),
 })
 
 export const updateKidsSchema = createKidsSchema.partial()
