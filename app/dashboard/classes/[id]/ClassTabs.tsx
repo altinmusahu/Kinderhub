@@ -1,6 +1,8 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
 import type { ClassWithRelations } from "@/app/api/modules/classes/classes.types"
 import type { Kids } from "@/app/api/modules/kids/kids.types"
 import type { WaitlistEntry } from "@/app/api/modules/waitlist/waitlist.types"
@@ -49,16 +51,7 @@ function formatAge(dob: string): string {
   const totalMonths =
     (now.getFullYear() - birth.getFullYear()) * 12 + (now.getMonth() - birth.getMonth())
   const years = Math.floor(totalMonths / 12)
-  const months = totalMonths % 12
-  return months > 0 ? `${years}y ${months}m` : `${years}y`
-}
-
-function formatTime(iso: string): string {
-  try {
-    return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
-  } catch {
-    return iso
-  }
+  return `${years}y`
 }
 
 const TABS = ["Roster", "Schedule", "Attendance", "Incidents", "Curriculum", "Checklist", "Progress", "Hub", "Documents"] as const
@@ -67,6 +60,8 @@ type Tab = typeof TABS[number]
 // ── Tab content components ─────────────────────────────────────
 
 function RosterTab({ cls, roster, classId }: { cls: ClassWithRelations; roster: Kids[]; classId: string }) {
+  const router = useRouter()
+
   return (
     <div className="kh-card" style={{ overflow: "hidden" }}>
       <div style={{ display: "flex", alignItems: "center", padding: "14px 16px 10px", borderBottom: "1px solid var(--kh-ink-100)" }}>
@@ -96,8 +91,14 @@ function RosterTab({ cls, roster, classId }: { cls: ClassWithRelations; roster: 
             </tr>
           </thead>
           <tbody>
-            {roster.map((r) => (
-              <tr key={r.id} style={{ cursor: "pointer" }}>
+            {roster.map((r) => {
+              const familyHref = r.family_id ? `/dashboard/families/${r.family_id}` : null
+              return (
+              <tr
+                key={r.id}
+                onClick={familyHref ? () => router.push(familyHref) : undefined}
+                style={{ cursor: familyHref ? "pointer" : "default" }}
+              >
                 <td style={{ padding: "11px 14px", borderBottom: "1px solid var(--kh-ink-50)", verticalAlign: "middle" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                     <Avatar name={`${r.firstname} ${r.lastname}`} size={28} />
@@ -114,12 +115,70 @@ function RosterTab({ cls, roster, classId }: { cls: ClassWithRelations; roster: 
                   {formatAge(r.date_of_birth)}
                 </td>
                 <td style={{ padding: "11px 14px", borderBottom: "1px solid var(--kh-ink-50)", width: 40, verticalAlign: "middle" }}>
-                  <span style={{ color: "var(--kh-ink-400)", cursor: "pointer" }}>›</span>
+                  {familyHref && (
+                    <Link
+                      href={familyHref}
+                      onClick={(e) => e.stopPropagation()}
+                      aria-label={`Open family of ${r.firstname} ${r.lastname}`}
+                      title="Open family"
+                      style={{ color: "var(--kh-ink-400)", textDecoration: "none", display: "inline-flex", padding: "2px 6px" }}
+                    >
+                      ›
+                    </Link>
+                  )}
                 </td>
               </tr>
-            ))}
+              )
+            })}
           </tbody>
         </table>
+      )}
+    </div>
+  )
+}
+
+function AllergyCard({ roster }: { roster: Kids[] }) {
+  const flagged = roster.filter(k => k.allergy?.trim() || k.special?.trim())
+
+  return (
+    <div className="kh-card" style={{ borderColor: "var(--kh-pink-l)", overflow: "hidden" }}>
+      <div style={{ padding: "14px 16px 10px", borderBottom: "1px solid var(--kh-ink-100)", display: "flex", alignItems: "center", gap: 8 }}>
+        <Heart size={14} style={{ color: "var(--kh-pink)" }} />
+        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--kh-ink-800)" }}>Allergy &amp; medical</span>
+        {flagged.length > 0 && (
+          <span style={{ marginLeft: "auto", fontSize: 11, fontFamily: "var(--kh-font-mono)", color: "var(--kh-pink-d)", background: "var(--kh-pink-bg)", padding: "2px 8px", borderRadius: 999 }}>
+            {flagged.length} {flagged.length === 1 ? "child" : "children"}
+          </span>
+        )}
+      </div>
+
+      {flagged.length === 0 ? (
+        <div style={{ padding: "12px 16px 14px", fontSize: 12.5, color: "var(--kh-ink-400)" }}>
+          No allergies or medical notes recorded for this class.
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          {flagged.map(k => (
+            <div key={k.id} style={{ display: "flex", gap: 10, padding: "11px 16px", borderBottom: "1px solid var(--kh-ink-50)" }}>
+              <Avatar name={`${k.firstname} ${k.lastname}`} size={26} />
+              <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+                <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--kh-ink-900)" }}>{k.firstname} {k.lastname}</span>
+                {k.allergy?.trim() && (
+                  <div style={{ fontSize: 12, color: "var(--kh-ink-700)", lineHeight: 1.4 }}>
+                    <span style={{ fontSize: 10.5, fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em", color: "var(--kh-pink-d)", marginRight: 6 }}>Allergy</span>
+                    {k.allergy}
+                  </div>
+                )}
+                {k.special?.trim() && (
+                  <div style={{ fontSize: 12, color: "var(--kh-ink-700)", lineHeight: 1.4 }}>
+                    <span style={{ fontSize: 10.5, fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em", color: "var(--kh-ink-500)", marginRight: 6 }}>Special</span>
+                    {k.special}
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   )
@@ -628,15 +687,7 @@ export default function ClassTabs({
             <WaitlistTable classId={classId} initial={waitlist} />
 
             {/* Allergy card — shown on Roster tab only */}
-            <div className="kh-card" style={{ borderColor: "var(--kh-pink-l)" }}>
-              <div style={{ padding: "14px 16px 10px", borderBottom: "1px solid var(--kh-ink-100)", display: "flex", alignItems: "center", gap: 8 }}>
-                <Heart size={14} style={{ color: "var(--kh-pink)" }} />
-                <span style={{ fontSize: 13, fontWeight: 600, color: "var(--kh-ink-800)" }}>Allergy &amp; medical</span>
-              </div>
-              <div style={{ padding: "12px 16px 14px", fontSize: 12.5, color: "var(--kh-ink-400)" }}>
-                Medical &amp; allergy records coming soon.
-              </div>
-            </div>
+            <AllergyCard roster={roster} />
           </div>
         )}
 

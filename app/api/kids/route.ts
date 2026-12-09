@@ -24,6 +24,8 @@ export async function POST(req: NextRequest) {
         personal_number: body.personal_number ?? null,
         class_id:        body.class_id        ?? null,
         tenant_id:       session.tenant_id,
+        allergy:         body.allergy?.trim()  || null,
+        special:         body.special?.trim()  || null,
       })
       .select()
       .single()
