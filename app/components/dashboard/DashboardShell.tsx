@@ -6,6 +6,7 @@ import ActivityPanel from "./ActivityPanel"
 import GlobalSearch from "./GlobalSearch"
 import type { ActivityItem } from "./ActivityFeed"
 import { MobileNavContext } from "./MobileNavContext"
+import AssistantLauncher from "@/components/assistant/AssistantLauncher"
 import type { PermissionLevel, ResourceKey } from "@/lib/permissions/resources"
 
 type Props = {
@@ -108,6 +109,8 @@ export default function DashboardShell({ activityItems, activityError, currentUs
           collapsed={activityCollapsed}
           onToggle={toggleActivity}
         />
+
+        <AssistantLauncher />
       </div>
     </MobileNavContext.Provider>
   )

@@ -28,6 +28,7 @@ export type ActivityEntity =
   | "Class menu"
   | "Role"
   | "Leave request"
+  | "Assistant feedback"
 
 export async function logActivity(
   session: SessionPayload,

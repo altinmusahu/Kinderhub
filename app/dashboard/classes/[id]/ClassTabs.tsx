@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
+import { matchTab } from "@/lib/tabs"
 import type { ClassWithRelations } from "@/app/api/modules/classes/classes.types"
 import type { Kids } from "@/app/api/modules/kids/kids.types"
 import type { WaitlistEntry } from "@/app/api/modules/waitlist/waitlist.types"
@@ -638,7 +639,8 @@ export default function ClassTabs({
     if (tab === "Hub") return canViewHub
     return true
   })
-  const [active, setActive] = useState<Tab>("Roster")
+  const searchParams = useSearchParams()
+  const [active, setActive] = useState<Tab>(matchTab(TABS, searchParams.get("tab")) ?? "Roster")
   const effectiveActive = visibleTabs.includes(active) ? active : "Roster"
 
   return (

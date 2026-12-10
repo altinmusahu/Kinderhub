@@ -1,0 +1,61 @@
+import type { KnowledgeEntry } from "./types"
+
+export const FOOD_ENTRIES: KnowledgeEntry[] = [
+  {
+    id: "food.receipt.upload",
+    module: "Food & menus",
+    title: "Log a food supply receipt (scan a receipt photo)",
+    path: "/dashboard/food-menus/supplies",
+    steps: [
+      "Click Food & menus in the sidebar (opens Supplies).",
+      "Click \"Upload receipt\".",
+      "Click \"Add photo\" and take or choose a photo of the receipt. Kinderhub reads the items and total automatically.",
+      "Check the items, choose the Location, confirm the Purchase date and Receipt total.",
+      "Click \"Confirm & save\".",
+    ],
+    permission: { resource: "food_supplies", authority: "edit" },
+    notes: ["You can also enter the items manually without a photo. Always check the scanned values before saving."],
+    keywords: ["groceries", "market", "receipt", "fatura", "kupon", "račun", "kassenbon"],
+  },
+  {
+    id: "food.receipt.view",
+    module: "Food & menus",
+    title: "View logged receipts and supply spend",
+    path: "/dashboard/food-menus/supplies",
+    steps: ["Open Food & menus → Supplies.", "Use \"View items\" or \"View receipt\" on a row."],
+    permission: { resource: "food_supplies", authority: "view" },
+    notes: ["Deleting a receipt requires Full food & supplies access."],
+    keywords: ["spending", "shpenzimet", "troškovi"],
+  },
+  {
+    id: "food.export",
+    module: "Food & menus",
+    title: "Export food supply receipts to Excel",
+    path: "/dashboard/food-menus/supplies",
+    steps: ["Open Food & menus → Supplies.", "Click \"Export\"."],
+    permission: { resource: "food_supplies", authority: "view" },
+    keywords: ["excel", "download receipts"],
+  },
+  {
+    id: "food.menus.edit",
+    module: "Food & menus",
+    title: "Edit a class's weekly food menu",
+    path: "/dashboard/food-menus/menus",
+    steps: [
+      "Open Food & menus and click the Menus tab.",
+      "Choose the class.",
+      "Click any Breakfast, Snack or Lunch cell to edit it and add dishes.",
+    ],
+    permission: { resource: "curriculum", authority: "edit" },
+    keywords: ["menu", "meals", "lunch", "menyja", "ushqimi", "jelovnik", "speiseplan"],
+  },
+  {
+    id: "food.menus.copy",
+    module: "Food & menus",
+    title: "Copy this week's menu from another class",
+    path: "/dashboard/food-menus/menus",
+    steps: ["Open Food & menus → Menus and choose the target class.", "Click \"Copy menu\", choose the class to copy from and confirm."],
+    permission: { resource: "curriculum", authority: "edit" },
+    keywords: ["duplicate menu", "kopjo menunë"],
+  },
+]
