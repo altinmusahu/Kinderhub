@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
+import { matchTab } from "@/lib/tabs"
 import type { FamilyDetail, FamilyParent, FamilyKid } from "@/app/api/modules/families/families.types"
 import type { ClassTransferEvent } from "@/app/api/modules/waitlist/waitlist.types"
 import AddParentButton from "./AddParentButton"
@@ -327,7 +328,8 @@ function ActivityTab({ familyId }: { familyId: string }) {
 }
 
 export default function FamilyTabs({ family, canEdit }: { family: FamilyDetail; canEdit: boolean }) {
-  const [tab, setTab] = useState<Tab>("Overview")
+  const searchParams = useSearchParams()
+  const [tab, setTab] = useState<Tab>(matchTab(TABS, searchParams.get("tab")) ?? "Overview")
 
   return (
     <>

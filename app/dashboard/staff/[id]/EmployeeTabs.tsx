@@ -11,6 +11,7 @@ import { DocumentsTab }   from "./components/DocumentsTab"
 import { SalaryTab }      from "./components/SalaryTab"
 import { SalaryCard } from "./components/SalaryCard"
 import { LeavesTab } from "./components/LeavesTab"
+import { matchTab } from "@/lib/tabs"
 
 const TABS = ["Overview", "Salary", "Leaves", "Schedule", "Documents"] as const
 type Tab = typeof TABS[number]
@@ -30,14 +31,9 @@ function OverviewTab({ user, userId }: { user: UserById; userId: string }) {
   )
 }
 
-function isTab(value: string | null): value is Tab {
-  return !!value && (TABS as readonly string[]).includes(value)
-}
-
 export default function EmployeeTabs({ user, userId, canEdit, viewerRole }: { user: UserById; userId: string; canEdit: boolean; viewerRole: string }) {
   const searchParams = useSearchParams()
-  const initialTab = searchParams.get("tab")
-  const [active, setActive] = useState<Tab>(isTab(initialTab) ? initialTab : "Overview")
+  const [active, setActive] = useState<Tab>(matchTab(TABS, searchParams.get("tab")) ?? "Overview")
 
   return (
     <>

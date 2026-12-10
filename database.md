@@ -647,3 +647,44 @@ Data table of user profiles
 | `created_by` | `uuid` |  |
 | `created_at` | `timestamptz` |  |
 
+
+## Table `ai_conversations`
+
+AI assistant chat sessions — one per "New chat". Added via `supabase/migrations/20261210120000_ai_assistant.sql`. See `docs/ai-assistant.md`.
+
+### Columns
+
+| Name | Type | Constraints |
+|------|------|-------------|
+| `id` | `uuid` | Primary, default `gen_random_uuid()` |
+| `tenant_id` | `uuid` | FK → `tenants(id)` |
+| `user_id` | `uuid` | FK → `users(id)` — conversations are only readable by their owner |
+| `created_at` | `timestamptz` | default `now()` |
+| `updated_at` | `timestamptz` | Nullable — bumped on every new message |
+
+Index: `(tenant_id, user_id, created_at desc)`.
+
+## Table `ai_messages`
+
+One row per question (`role = 'user'`) and per answer (`role = 'assistant'`). User messages double as the monthly quota and per-minute rate-limit counters.
+
+### Columns
+
+| Name | Type | Constraints |
+|------|------|-------------|
+| `id` | `uuid` | Primary, default `gen_random_uuid()` |
+| `tenant_id` | `uuid` | FK → `tenants(id)` |
+| `conversation_id` | `uuid` | FK → `ai_conversations(id)`, `ON DELETE CASCADE` |
+| `role` | `text` | `user` / `assistant` (Zod-validated) |
+| `content` | `text` | User text is stored after email/phone masking |
+| `knowledge_ids` | `text[]` | Nullable — knowledge entries the answer used (`show_link` + `cite_knowledge`) |
+| `links` | `jsonb` | Nullable — deep links shown with the answer `[{ knowledge_id, label, href }]` |
+| `redacted_count` | `int` | default `0` — emails/phones masked in a user message |
+| `feedback` | `text` | Nullable — `up` / `down` |
+| `feedback_comment` | `text` | Nullable |
+| `input_tokens` / `output_tokens` | `int` | Nullable — summed over the turn's model calls |
+| `cache_read_tokens` / `cache_creation_tokens` | `int` | Nullable — prompt-cache usage |
+| `model` | `text` | Nullable |
+| `created_at` | `timestamptz` | default `now()` |
+
+Indexes: `(tenant_id, created_at)`, `(conversation_id, created_at)`.
