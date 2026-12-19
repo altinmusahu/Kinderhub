@@ -1,5 +1,20 @@
 import { supabaseAdmin } from "@/lib/supabase-admin"
+import { CUSTODY_CATEGORY, hasCustodyFile, needsCustodyFile, type CustodyDoc } from "@/lib/custody"
 import type { CreateFamiliesDto, Families, FamilyDetail, FamilyWithDetails, UpdateFamiliesDto } from "./families.types"
+
+/** Custody documents in the tenant (optionally for some families), for deriving "custody file uploaded". */
+async function findCustodyDocs(tenantId: string, familyId?: string, parentIds: string[] = []): Promise<CustodyDoc[]> {
+  let q = supabaseAdmin.from("documents").select("family_id, parent_id, category")
+    .eq("tenant_id", tenantId).eq("category", CUSTODY_CATEGORY)
+  if (familyId) {
+    q = parentIds.length > 0
+      ? q.or(`family_id.eq.${familyId},parent_id.in.(${parentIds.join(",")})`)
+      : q.eq("family_id", familyId)
+  }
+  const { data, error } = await q
+  if (error) throw new Error(error.message)
+  return (data ?? []) as CustodyDoc[]
+}
 
 export const FamiliesRepository = {
   async findAll(tenantId: string): Promise<Families[]> {
@@ -16,12 +31,13 @@ export const FamiliesRepository = {
       .from("families")
       .select(`
         id, name, status, plan, balance, created_at,
-        parents ( id, firstname, lastname, has_legal_custody, has_legal_custody_file_uploaded ),
+        parents ( id, family_id, firstname, lastname, has_legal_custody ),
         kids ( id )
       `)
       .eq("tenant_id", tenantId)
       .order("created_at", { ascending: false })
     if (error) throw new Error(error.message)
+    const custodyDocs = await findCustodyDocs(tenantId)
 
     return (data ?? []).map((f: any) => {
       const parents = Array.isArray(f.parents) ? f.parents : []
@@ -35,7 +51,7 @@ export const FamiliesRepository = {
         created_at:         f.created_at,
         primary_contact:    primary ? `${primary.firstname} ${primary.lastname}` : null,
         kids_count:         Array.isArray(f.kids) ? f.kids.length : 0,
-        needs_custody_file: parents.some((p: { has_legal_custody: boolean | null; has_legal_custody_file_uploaded: boolean | null }) => p.has_legal_custody === true && p.has_legal_custody_file_uploaded !== true),
+        needs_custody_file: needsCustodyFile(parents, custodyDocs),
       }
     })
   },
@@ -45,7 +61,7 @@ export const FamiliesRepository = {
       .from("families")
       .select(`
         id, name, status, plan, balance, created_at,
-        parents ( id, firstname, lastname, phone_number, address, pick_up, is_active, date_of_birth, personal_number, created_at, email, work_phone_number, has_legal_custody, custody_notes, has_legal_custody_file_uploaded ),
+        parents ( id, firstname, lastname, phone_number, address, pick_up, is_active, date_of_birth, personal_number, created_at, email, work_phone_number, has_legal_custody, custody_notes, family_id ),
         kids    ( id, firstname, lastname, date_of_birth, gender, personal_number, class_id )
       `)
       .eq("id", id)
@@ -53,9 +69,11 @@ export const FamiliesRepository = {
       .maybeSingle()
     if (error) throw new Error(error.message)
     if (!data) return null
-    const parents = Array.isArray(data.parents)
+    const rawParents = Array.isArray(data.parents)
       ? [...data.parents].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
       : []
+    const custodyDocs = await findCustodyDocs(tenantId, data.id, rawParents.map((p) => p.id))
+    const parents = rawParents.map((p) => ({ ...p, custody_file_uploaded: hasCustodyFile(p, custodyDocs) }))
     return {
       id:                 data.id,
       name:               data.name,
@@ -65,7 +83,7 @@ export const FamiliesRepository = {
       created_at:         data.created_at,
       parents,
       kids:               Array.isArray(data.kids) ? data.kids : [],
-      needs_custody_file: parents.some((p: { has_legal_custody: boolean | null; has_legal_custody_file_uploaded: boolean | null }) => p.has_legal_custody === true && p.has_legal_custody_file_uploaded !== true),
+      needs_custody_file: needsCustodyFile(parents, custodyDocs),
     }
   },
 
@@ -87,8 +105,7 @@ export const FamiliesRepository = {
     const [parentsRes, kidsRes, billingRes] = await Promise.all([
       supabaseAdmin.from("parents").select("id").eq("tenant_id", tenantId).eq("family_id", id),
       supabaseAdmin.from("kids").select("id").eq("tenant_id", tenantId).eq("family_id", id),
-      // billing has no tenant_id column; the family was tenant-checked above.
-      supabaseAdmin.from("billing").select("id").eq("family_id", id),
+      supabaseAdmin.from("billing").select("id").eq("tenant_id", tenantId).eq("family_id", id),
     ])
     for (const res of [parentsRes, kidsRes, billingRes]) {
       if (res.error) throw new Error(res.error.message)

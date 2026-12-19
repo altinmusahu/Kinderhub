@@ -80,7 +80,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     // Store the storage path (not a URL) so we can always re-sign later
     const { data, error } = await supabaseAdmin
       .from("documents")
-      .insert({ file_url: storagePath, user_id: id, kid_id: null })
+      .insert({ file_url: storagePath, user_id: id, kid_id: null, tenant_id: session.tenant_id })
       .select("id, file_url, created_at")
       .single()
 

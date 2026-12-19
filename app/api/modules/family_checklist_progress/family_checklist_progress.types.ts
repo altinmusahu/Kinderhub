@@ -1,5 +1,6 @@
 export type FamilyChecklistProgress = {
   id: string
+  tenant_id: string
   kid_id: string
   checklist_item_id: string
   is_checked: boolean
@@ -7,6 +8,7 @@ export type FamilyChecklistProgress = {
 }
 
 export type UpsertFamilyChecklistProgressDto = {
+  tenant_id: string
   kid_id: string
   checklist_item_id: string
   is_checked: boolean

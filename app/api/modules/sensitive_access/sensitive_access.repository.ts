@@ -1,0 +1,31 @@
+import { supabaseAdmin } from "@/lib/supabase-admin"
+import type { SensitiveAccessEntry, SensitiveAccessRow } from "./sensitive_access.types"
+
+type Person = { name: string; lastname: string }
+const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v)
+
+export const SensitiveAccessRepository = {
+  async insert(row: SensitiveAccessRow): Promise<void> {
+    const { error } = await supabaseAdmin.from("sensitive_data_access_log").insert(row)
+    if (error) throw new Error(error.message)
+  },
+
+  /** Every logged access that returned this child's data (GIN index on kid_ids). */
+  async findForKid(tenantId: string, kidId: string, limit: number): Promise<SensitiveAccessEntry[]> {
+    const { data, error } = await supabaseAdmin
+      .from("sensitive_data_access_log")
+      .select("id, user_id, resource, action, context, subject_type, created_at, users ( name, lastname )")
+      .eq("tenant_id", tenantId)
+      .contains("kid_ids", [kidId])
+      .order("created_at", { ascending: false })
+      .limit(limit)
+    if (error) throw new Error(error.message)
+    return (data ?? []).map((r) => {
+      const u = one(r.users as Person | Person[] | null)
+      return {
+        id: r.id, user_id: r.user_id, user_name: u ? `${u.name} ${u.lastname}` : null,
+        resource: r.resource, action: r.action, context: r.context, subject_type: r.subject_type, created_at: r.created_at,
+      }
+    })
+  },
+}

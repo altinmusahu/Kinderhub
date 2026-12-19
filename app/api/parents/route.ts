@@ -32,9 +32,9 @@ export async function POST(req: NextRequest) {
 
     const { personal_number } = parentIdentifiersSchema.parse(body)
 
-    // A guardian only needs a custody file once they're flagged as the legal custodian —
-    // it always starts unregistered so the family shows the "missing file" warrant until
-    // someone actually uploads it (see documents.upload + PATCH below).
+    // A guardian with legal custody needs a custody file. Whether one exists is derived from
+    // custody documents (lib/custody.ts), so the family shows the "missing file" warning until
+    // one is uploaded.
     const hasLegalCustody = body.has_legal_custody ?? null
 
     const { data, error } = await supabaseAdmin
@@ -54,7 +54,6 @@ export async function POST(req: NextRequest) {
         work_phone_number:               body.work_phone_number || null,
         has_legal_custody:               hasLegalCustody,
         custody_notes:                   body.custody_notes     || null,
-        has_legal_custody_file_uploaded: hasLegalCustody ? false : null,
       })
       .select()
       .single()

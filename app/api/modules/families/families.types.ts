@@ -45,7 +45,9 @@ export type FamilyParent = {
   work_phone_number: string | null
   has_legal_custody: boolean | null
   custody_notes: string | null
-  has_legal_custody_file_uploaded: boolean | null
+  family_id: string | null
+  /** Derived: a custody document is attached to this guardian or to the family (lib/custody.ts). */
+  custody_file_uploaded: boolean
 }
 
 export type FamilyKid = {

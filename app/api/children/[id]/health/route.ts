@@ -6,7 +6,7 @@ import { errorResponse, forbidden, loadKid, notFound } from "../../_shared"
 
 type Params = { params: Promise<{ id: string }> }
 
-// The child's health record. Every successful call writes a kid_health_access_log 'view' row
+// The child's health record. Every successful call writes a sensitive_data_access_log 'view' row
 // (before the data is read — if logging fails, nothing is returned).
 export async function GET(_req: NextRequest, { params }: Params) {
   try {

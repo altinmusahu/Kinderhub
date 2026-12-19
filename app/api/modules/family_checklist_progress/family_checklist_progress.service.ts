@@ -8,9 +8,21 @@ import type {
   UpsertFamilyChecklistProgressDto,
 } from "./family_checklist_progress.types"
 
+export class ChecklistNotFoundError extends Error {}
+
 export const FamilyChecklistProgressService = {
-  async upsert(input: UpsertFamilyChecklistProgressDto): Promise<FamilyChecklistProgress> {
-    return FamilyChecklistProgressRepository.upsert(input)
+  /** The child and the checklist item must both belong to this class (and tenant). */
+  async upsert(classId: string, input: UpsertFamilyChecklistProgressDto): Promise<{ progress: FamilyChecklistProgress; kidName: string }> {
+    const [items, kids] = await Promise.all([
+      ClassChecklistItemsRepository.findByClassId(input.tenant_id, classId),
+      KidsRepository.findKidsByClassId(input.tenant_id, classId),
+    ])
+    const kid = kids.find((k) => k.id === input.kid_id)
+    if (!kid || !items.some((i) => i.id === input.checklist_item_id)) {
+      throw new ChecklistNotFoundError("Child or checklist item not found in this class")
+    }
+    const progress = await FamilyChecklistProgressRepository.upsert(input)
+    return { progress, kidName: `${kid.firstname} ${kid.lastname}` }
   },
 
   // Per-kid rollup: how many of this class's checklist items are checked for each
@@ -27,7 +39,7 @@ export const FamilyChecklistProgressService = {
 
     const mandatoryItems = items.filter((i) => i.is_mandatory)
     const kidIds = kids.map((k) => k.id)
-    const progress = await FamilyChecklistProgressRepository.findByKidIds(kidIds)
+    const progress = await FamilyChecklistProgressRepository.findByKidIds(tenantId, kidIds)
 
     const checkedSet = new Set(
       progress.filter((p) => p.is_checked).map((p) => `${p.kid_id}:${p.checklist_item_id}`)
@@ -59,7 +71,7 @@ export const FamilyChecklistProgressService = {
     if (kids.length === 0 || items.length === 0) return []
 
     const kidIds = kids.map((k) => k.id)
-    const progress = await FamilyChecklistProgressRepository.findByKidIds(kidIds)
+    const progress = await FamilyChecklistProgressRepository.findByKidIds(tenantId, kidIds)
     const checkedSet = new Set(
       progress.filter((p) => p.is_checked).map((p) => `${p.kid_id}:${p.checklist_item_id}`)
     )

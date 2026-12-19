@@ -1,7 +1,9 @@
-import { SEVERITY_RANK, bySeverityDesc, matchingKidIds, type HealthAccessAction, type HealthAccessContext } from "@/lib/kid-health"
+import { SEVERITY_RANK, bySeverityDesc, isLegacyNoteType, matchingKidIds } from "@/lib/kid-health"
+import { SensitiveAccessService } from "@/app/api/modules/sensitive_access/sensitive_access.service"
+import type { SensitiveAccessEntry, SensitiveAction, SensitiveContext, SensitiveSubjectType } from "@/app/api/modules/sensitive_access/sensitive_access.types"
 import { KidHealthRepository } from "./kid_health.repository"
 import type {
-  ClassAllergyEntry, HealthEntity, HealthExportRow, KidHealthAccessLogEntry, KidHealthRecord,
+  ClassAllergyEntry, HealthEntity, HealthExportRow, KidHealthRecord,
 } from "./kid_health.types"
 import {
   createAllergySchema, createMedicalNoteSchema, createMedicationLogSchema, createMedicationPlanSchema,
@@ -28,10 +30,15 @@ export const HEALTH_ENTITY_LABEL: Record<HealthEntity, string> = {
   allergies: "allergy", notes: "medical note", medications: "medication plan", "medication-logs": "medication record",
 }
 
-async function log(v: Viewer, kidIds: string[], action: HealthAccessAction, context: HealthAccessContext) {
-  await KidHealthRepository.insertAccessLog(
-    [...new Set(kidIds)].map((kid_id) => ({ tenant_id: v.tenantId, kid_id, user_id: v.userId, action, context })),
-  )
+type Subject = { type: SensitiveSubjectType; id: string }
+const kidSubject = (kidId: string): Subject => ({ type: "kid", id: kidId })
+
+/** Every health access goes through the one sensitive-data helper (sensitive_data_access_log). */
+function log(v: Viewer, subject: Subject, kidIds: string[], action: SensitiveAction, context: SensitiveContext) {
+  return SensitiveAccessService.record({
+    tenantId: v.tenantId, userId: v.userId, resource: "kid_health", action, context,
+    subjectType: subject.type, subjectId: subject.id, kidIds,
+  })
 }
 
 export const KidHealthService = {
@@ -40,7 +47,7 @@ export const KidHealthService = {
    * written, nothing is returned (fails closed), so there is never an unlogged view.
    */
   async getRecord(v: Viewer, kidId: string): Promise<KidHealthRecord> {
-    await log(v, [kidId], "view", "profile")
+    await log(v, kidSubject(kidId), [kidId], "view", "profile")
     const [allergies, medical_notes, plans, logs] = await Promise.all([
       KidHealthRepository.allergies.listForKid(v.tenantId, kidId),
       KidHealthRepository.notes.listForKid(v.tenantId, kidId),
@@ -56,7 +63,7 @@ export const KidHealthService = {
 
   async create(v: Viewer, kidId: string, entity: HealthEntity, body: unknown) {
     const input = SCHEMAS[entity].create.parse(body)
-    await log(v, [kidId], "edit", "profile")
+    await log(v, kidSubject(kidId), [kidId], "edit", "profile")
     const base = { tenant_id: v.tenantId, kid_id: kidId }
     switch (entity) {
       case "allergies":
@@ -83,7 +90,7 @@ export const KidHealthService = {
 
   async update(v: Viewer, kidId: string, entity: HealthEntity, id: string, body: unknown) {
     const patch = SCHEMAS[entity].update.parse(body) as Record<string, unknown>
-    await log(v, [kidId], "edit", "profile")
+    await log(v, kidSubject(kidId), [kidId], "edit", "profile")
     if (entity === "medications" && (patch.start_date || patch.end_date)) {
       // Check the merged dates, not just the patch.
       const current = await KidHealthRepository.medications.findForKid(v.tenantId, kidId, id)
@@ -100,7 +107,7 @@ export const KidHealthService = {
   },
 
   async remove(v: Viewer, kidId: string, entity: HealthEntity, id: string): Promise<void> {
-    await log(v, [kidId], "edit", "profile")
+    await log(v, kidSubject(kidId), [kidId], "edit", "profile")
     if (entity === "medications" && (await KidHealthRepository.countLogsForPlan(v.tenantId, id)) > 0) {
       throw new HealthConflictError("This plan has administration records. Set an end date instead of deleting it.")
     }
@@ -108,8 +115,40 @@ export const KidHealthService = {
     if (!(await table.remove(v.tenantId, kidId, id))) throw new HealthNotFoundError("Record not found")
   },
 
-  async getAccessLog(tenantId: string, kidId: string): Promise<KidHealthAccessLogEntry[]> {
-    return KidHealthRepository.findAccessLog(tenantId, kidId)
+  /**
+   * Turn a note imported from the old free-text columns into a structured allergy. The allergy is
+   * written first; if the note then can't be removed, the allergy is taken back out so the child
+   * never ends up with both (or neither).
+   */
+  async convertLegacyNote(v: Viewer, kidId: string, noteId: string, body: unknown) {
+    const input = createAllergySchema.parse(body)
+    const note = await KidHealthRepository.notes.findForKid(v.tenantId, kidId, noteId)
+    if (!note) throw new HealthNotFoundError("Note not found")
+    if (!isLegacyNoteType(note.type)) throw new HealthConflictError("Only imported notes can be converted")
+    await log(v, kidSubject(kidId), [kidId], "edit", "profile")
+    const allergy = await KidHealthRepository.allergies.insert({ tenant_id: v.tenantId, kid_id: kidId, ...input })
+    let removed = false
+    try {
+      removed = await KidHealthRepository.notes.remove(v.tenantId, kidId, noteId)
+    } catch (e) {
+      await KidHealthRepository.allergies.remove(v.tenantId, kidId, allergy.id)
+      throw e
+    }
+    if (!removed) {
+      // Converted or deleted by someone else in the meantime: don't leave a second allergy behind.
+      await KidHealthRepository.allergies.remove(v.tenantId, kidId, allergy.id)
+      throw new HealthConflictError("This note was already converted or deleted. Nothing was changed.")
+    }
+    return allergy
+  },
+
+  /** 'dietary' notes only: shown to everyone who can see the child, so not logged. */
+  async getDietaryNotes(tenantId: string, kidId: string) {
+    return KidHealthRepository.dietaryNotesForKid(tenantId, kidId)
+  },
+
+  async getAccessLog(tenantId: string, kidId: string): Promise<SensitiveAccessEntry[]> {
+    return SensitiveAccessService.listForKid(tenantId, kidId)
   },
 
   /**
@@ -134,7 +173,7 @@ export const KidHealthService = {
         const top = (e: ClassAllergyEntry) => e.allergies[0] ? SEVERITY_RANK[e.allergies[0].severity] : -1
         return top(b) - top(a) || a.firstname.localeCompare(b.firstname)
       })
-    await log(v, entries.map((e) => e.kid_id), context === "allergy_sheet" ? "export" : "view", context)
+    await log(v, { type: "class", id: classId }, entries.map((e) => e.kid_id), context === "allergy_sheet" ? "export" : "view", context)
     return entries
   },
 
@@ -157,7 +196,7 @@ export const KidHealthService = {
       name: `${k.firstname} ${k.lastname}`,
       allergens: [...new Set(rows.filter((r) => r.kid_id === k.id && tags.has(r.allergen_category)).map((r) => r.allergen_category))],
     }))
-    await log(v, result.map((r) => r.kid_id), "view", "menu")
+    await log(v, { type: "class", id: classId }, result.map((r) => r.kid_id), "view", "menu")
     return result
   },
 
@@ -189,7 +228,7 @@ export const KidHealthService = {
       if (rows.length > before) included.add(k.id)
     }
     // Logged before the file leaves the server; if logging fails the export fails.
-    await log(v, [...included], "export", "health_export")
+    await log(v, { type: "tenant", id: v.tenantId }, [...included], "export", "health_export")
     return rows
   },
 }

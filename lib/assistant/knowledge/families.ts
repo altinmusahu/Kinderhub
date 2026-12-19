@@ -50,7 +50,8 @@ export const FAMILY_ENTRIES: KnowledgeEntry[] = [
     steps: [
       "Open Families and click the family.",
       "On the Overview tab, in the Children card, click \"Add kid\".",
-      "Fill in name, date of birth, gender, personal number, allergies and special needs, then save.",
+      "Fill in name, date of birth, gender and (optionally) an external reference, then save.",
+      "Allergies, medication and medical notes are added afterwards on the child's profile → Health tab (needs the Child health permission).",
     ],
     permission: { resource: "families", authority: "edit" },
     notes: ["To put the child in a class afterwards, use the class's Roster tab (\"+ Add child\") or its Waitlist."],
@@ -89,7 +90,7 @@ export const FAMILY_ENTRIES: KnowledgeEntry[] = [
     pathParams: ["familyId"],
     steps: ["Open the family profile → Parents tab.", "On the guardian's card click \"⚠ Upload custody file\" and choose the file."],
     permission: { resource: "documents", authority: "edit" },
-    notes: ["Families missing a custody file show a \"⚠ Custody file\" warning in the families list."],
+    notes: ["One custody file uploaded for the family covers every guardian with legal custody.", "Families missing a custody file show a \"⚠ Custody file\" warning in the families list."],
     keywords: ["custody", "kujdestaria", "starateljstvo"],
   },
   {

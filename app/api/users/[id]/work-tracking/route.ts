@@ -27,17 +27,26 @@ export async function POST(
 
     if (!userCheck) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
+    // A department from another tenant would leak across tenants once joined.
+    if (body.department_id) {
+      const { data: dept } = await supabaseAdmin
+        .from("departments").select("id").eq("id", body.department_id).eq("tenant_id", session.tenant_id).maybeSingle()
+      if (!dept) return NextResponse.json({ error: "Department not found" }, { status: 400 })
+    }
+
     // Close the current open record (end_date is null) by setting end_date = now
     await supabaseAdmin
       .from("work_tracking")
       .update({ end_date: new Date().toISOString().slice(0, 10) })
       .eq("user_id", id)
+      .eq("tenant_id", session.tenant_id)
       .is("end_date", null)
 
     // Insert new record
     const { data, error } = await supabaseAdmin
       .from("work_tracking")
       .insert({
+        tenant_id:     session.tenant_id,
         user_id:       id,
         position_name: body.position_name ?? null,
         start_date:    body.start_date    ?? null,

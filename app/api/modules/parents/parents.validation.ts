@@ -16,7 +16,6 @@ export const createParentsSchema = z.object({
   work_phone_number:              z.string().nullable().optional().default(null),
   has_legal_custody:              z.boolean().nullable().optional().default(null),
   custody_notes:                  z.string().nullable().optional().default(null),
-  has_legal_custody_file_uploaded: z.boolean().nullable().optional().default(null),
 })
 
 export const updateParentsSchema = createParentsSchema.partial()

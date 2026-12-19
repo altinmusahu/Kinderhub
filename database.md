@@ -724,20 +724,21 @@ Rows are written by `public.enroll_kid_in_class(...)` (`20261219110200_enroll_ki
 
 ## Table `sensitive_data_access_log`
 
-Read audit for sensitive personal data (nFADP). One row each time health data (`kids.allergy`, `kids.special`) is shown — today the class roster's "Allergy & medical" card. If the row can't be written, the data is not shown. Migration: `20261219110100_health_permission_and_read_audit.sql` (which also seeds the `health` permission for every role).
+**The one access log for sensitive personal data (nFADP).** Written only through `SensitiveAccessService.record()` (`app/api/modules/sensitive_access/`), always *before* the data is returned: if the row can't be written, nothing is shown. One row per access, listing the children whose data was returned. Read per child by `SensitiveAccessService.listForKid()` (Health tab → Access log, `kid_health: full`). Created in `20261219110100_…`; `action` added and `kid_health_access_log` folded in by `20261219130000_sensitive_access_action.sql`.
 
 | Name | Type | Constraints |
 |------|------|-------------|
 | `id` | `uuid` | Primary, default `gen_random_uuid()` |
 | `tenant_id` | `uuid` | FK → `tenants(id)` |
 | `user_id` | `uuid` | FK → `users(id)` — who viewed it |
-| `resource` | `text` | `'health'` (Zod) |
-| `context` | `text` | Where it was shown, e.g. `'class_roster'` (Zod) |
-| `subject_type` / `subject_id` | `text` / `uuid` | `'class'` + class id, or `'kid'` + kid id |
+| `resource` | `text` | `'kid_health'` (Zod). Rows before 19 Dec 2026 may say `'health'` (interim name) |
+| `action` | `text` | `'view' \| 'edit' \| 'export'` (Zod), default `'view'` |
+| `context` | `text` | Where it was shown: `profile, class_roster, menu, allergy_sheet, health_export` (Zod). Rows copied from `kid_health_access_log` without a context carry the action |
+| `subject_type` / `subject_id` | `text` / `uuid` | `'kid'` + kid id, `'class'` + class id, or `'tenant'` + tenant id (exports) |
 | `kid_ids` | `uuid[]` | Children whose health notes were actually returned (GIN index) |
 | `created_at` | `timestamptz` | default `now()` |
 
-**Superseded by `kid_health_access_log`.** Its rows were copied there (one per child) by `20261219120100_kid_health_tables.sql`; nothing writes to it any more. Kept so the history isn't lost; can be dropped later.
+`kid_health_access_log` (created in `20261219120100`) is **superseded**: its rows were copied here and nothing reads or writes it. Dropped by `20261219139900_drop_legacy.sql` (run only after confirmation).
 
 ## Child health tables (`20261219120100_kid_health_tables.sql`)
 
@@ -746,10 +747,9 @@ All are **sensitive** (permission resource `kid_health`), carry `tenant_id` + `k
 | Table | Columns |
 |------|---------|
 | `kid_allergies` | `allergen` text, `allergen_category` text (`peanut, tree_nut, milk, egg, gluten, soy, fish, shellfish, sesame, other`), `severity` text (`mild, moderate, severe, anaphylaxis`), `reaction`, `action_plan` text nullable, `has_epipen` bool default false, `verified_by_doctor` bool default false, `created_by` FK users, `updated_at` |
-| `kid_medical_notes` | `type` text (`condition, dietary, other`), `title`, `notes` nullable, `created_by`, `updated_at` |
+| `kid_medical_notes` | `type` text (`condition, dietary, other, legacy_allergy, legacy_special`), `title`, `notes` nullable, `created_by`, `updated_at`. `legacy_*` rows were imported from the old `kids.allergy` / `kids.special` text (`20261219130100`) and show "Needs review" with a "Convert to allergy" action; staff can't create them. `dietary` notes are shown to everyone who can see the child (not logged); every other type needs `kid_health` |
 | `kid_medication_plans` | `name`, `dose`, `route`, `schedule_text`, `as_needed` bool, `reason`, `start_date`, `end_date` (check `end_date >= start_date`), `authorised_by_parent_id` FK parents (set null), `authorisation_doc_id` FK documents (set null), `created_by`, `updated_at` |
 | `kid_medication_logs` | `plan_id` FK plans **`ON DELETE RESTRICT`** (a plan with recorded doses can't be deleted — end it instead), `given_at` timestamptz, `dose_given`, `given_by_user_id` FK users, `witnessed_by_user_id` FK users nullable, `notes` |
-| `kid_health_access_log` | `user_id` FK users, `action` text (`view, edit, export`), `context` text (`profile, class_roster, menu, allergy_sheet, health_export`). Written **before** health data is read; if the write fails nothing is shown |
 
 Enum-like text columns are validated with Zod (`app/api/modules/kid_health/kid_health.validation.ts`), not Postgres enums.
 
@@ -768,3 +768,12 @@ Not health data: readable by anyone who can see the child, editable with `famili
 
 `text[] not null default '{}'` — allergen categories a dish contains, same list as `kid_allergies.allergen_category`. The menu grid counts children in the class with a matching allergy (category `other` never matches automatically).
 
+
+## Schema cleanup (19 Dec 2026, `20261219130000`–`130600`)
+
+- **`documents.category`** `text` null: `custody | id | medical | contract | other` (Zod). "Custody file uploaded" is derived (`lib/custody.ts`): a guardian is covered by a `custody` document attached to them, or to their family with no `parent_id`. `parents.has_legal_custody_file_uploaded` is no longer read or written.
+- **No defaults on tenant / FK ids**: removed from `documents.tenant_id` (was a fixed tenant), `locations.tenant_id`, `work_tracking.tenant_id / user_id / department_id / responsible_user_id` (were `gen_random_uuid()`). `locations.house_number / postal_code` default to real `NULL` (was the text `'NULL'`).
+- **`tenant_id → tenants(id)`** added on the tenant tables whose values were all valid (`20261219130400`); `roles` / `role_permissions` cascade (signup rollback), the rest block deleting a tenant with data. `work_tracking` is skipped until `scripts/repair-work-tracking.sql` fixes its rows with made-up tenant ids.
+- **`billing.tenant_id`, `family_checklist_progress.tenant_id`** added (NOT NULL, FK), filled from the family / child; every query filters on them.
+- **`parents.personal_number`** nullable (optional "External reference"; never an AHV number — Zod).
+- **`kids.allergy` / `kids.special`**: copied into `kid_medical_notes` and emptied; dropped by `20261219139900_drop_legacy.sql` (not yet run).

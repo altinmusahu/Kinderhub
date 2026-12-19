@@ -87,15 +87,10 @@ function CustodyFileUpload({ parentId, familyId }: { parentId: string; familyId:
       fd.append("file", file)
       fd.append("parent_id", parentId)
       fd.append("family_id", familyId)
+      // The category is what marks the guardian's custody file as uploaded (lib/custody.ts).
+      fd.append("category", "custody")
       const docRes = await fetch("/api/documents", { method: "POST", body: fd })
       if (!docRes.ok) throw new Error()
-
-      const flagRes = await fetch(`/api/parents/${parentId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ has_legal_custody_file_uploaded: true }),
-      })
-      if (!flagRes.ok) throw new Error()
 
       router.refresh()
     } catch {
@@ -175,7 +170,7 @@ function ParentsCard({ parents, familyId, showButton }: { parents: FamilyParent[
               </div>
               {p.has_legal_custody && (
                 <div style={{ marginBottom: 10 }}>
-                  {p.has_legal_custody_file_uploaded ? (
+                  {p.custody_file_uploaded ? (
                     <span className="kh-status-badge" style={{ background: "#E8F5EC", color: "#3A8C50" }}>
                       <span className="kh-pill-dot" style={{ background: "#3A8C50" }} />
                       Custody file on record

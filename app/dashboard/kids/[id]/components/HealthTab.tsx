@@ -5,8 +5,9 @@ import { ChevronDown, History, Pill, Plus, ShieldCheck } from "lucide-react"
 import { Spinner } from "@/components/ui/Spinner"
 import { AllergenChip, EpiPenMark, SeverityBadge } from "@/components/ui/HealthBadges"
 import { formatDate, formatDateTime } from "@/components/ui/helper"
-import { ALLERGEN_CATEGORIES, ALLERGEN_LABELS, MEDICAL_NOTE_TYPES, SEVERITIES, SEVERITY_LABELS } from "@/lib/kid-health"
-import type { KidAllergy, KidHealthAccessLogEntry, KidHealthRecord, KidMedicalNote, KidMedicationPlan } from "@/app/api/modules/kid_health/kid_health.types"
+import { ALLERGEN_CATEGORIES, ALLERGEN_LABELS, EDITABLE_NOTE_TYPES, NOTE_TYPE_LABELS, SEVERITIES, SEVERITY_LABELS, isLegacyNoteType } from "@/lib/kid-health"
+import type { KidAllergy, KidHealthRecord, KidMedicalNote, KidMedicationPlan } from "@/app/api/modules/kid_health/kid_health.types"
+import type { SensitiveAccessEntry } from "@/app/api/modules/sensitive_access/sensitive_access.types"
 import type { HealthAccess } from "@/lib/permissions/kid-access"
 import { RecordFormModal, toPayload, type FieldSpec, type FormValues } from "./RecordFormModal"
 import { send } from "./api"
@@ -15,6 +16,7 @@ type Person = { id: string; name: string }
 type Editing =
   | { kind: "allergies" | "notes" | "medications"; item: KidAllergy | KidMedicalNote | KidMedicationPlan | null }
   | { kind: "medication-logs"; plan: KidMedicationPlan }
+  | { kind: "convert"; note: KidMedicalNote }
 
 const ALLERGY_FIELDS: FieldSpec[] = [
   { name: "allergen", label: "Allergen", kind: "text", required: true, placeholder: "e.g. Peanuts, cashews", max: 120 },
@@ -26,7 +28,7 @@ const ALLERGY_FIELDS: FieldSpec[] = [
   { name: "verified_by_doctor", label: "Verified by a doctor", kind: "toggle" },
 ]
 const NOTE_FIELDS: FieldSpec[] = [
-  { name: "type", label: "Type", kind: "select", required: true, options: MEDICAL_NOTE_TYPES.map((t) => [t, t[0].toUpperCase() + t.slice(1)] as const) },
+  { name: "type", label: "Type", kind: "select", required: true, options: EDITABLE_NOTE_TYPES.map((t) => [t, NOTE_TYPE_LABELS[t]] as const) },
   { name: "title", label: "Title", kind: "text", required: true, placeholder: "e.g. Asthma", max: 160 },
   { name: "notes", label: "Notes", kind: "textarea", max: 4000 },
 ]
@@ -46,6 +48,17 @@ const logFields = (staff: Person[], me: string): FieldSpec[] => [
   { name: "witnessed_by_user_id", label: "Witnessed by", kind: "select", options: staff.filter((s) => s.id !== me).map((s) => [s.id, s.name] as const) },
   { name: "notes", label: "Notes", kind: "textarea", max: 1000 },
 ]
+
+/**
+ * Pre-fill for "Convert to allergy": the imported text goes where it most likely belongs, but
+ * category and severity stay empty — staff must pick them, nothing is guessed.
+ */
+function convertDefaults(note: KidMedicalNote): FormValues {
+  const text = (note.notes ?? "").trim()
+  return note.type === "legacy_allergy"
+    ? { allergen: text.slice(0, 120), reaction: text.length > 120 ? text.slice(0, 1000) : "" }
+    : { action_plan: text.slice(0, 2000) }
+}
 
 const today = () => new Date().toISOString().slice(0, 10)
 const values = (fields: FieldSpec[], item?: Record<string, unknown> | null, defaults: FormValues = {}): FormValues =>
@@ -78,14 +91,14 @@ function RowActions({ onEdit, onDelete, canDelete = true }: { onEdit: () => void
 
 function AccessLogPanel({ kidId }: { kidId: string }) {
   const [open, setOpen] = useState(false)
-  const [rows, setRows] = useState<KidHealthAccessLogEntry[] | null>(null)
+  const [rows, setRows] = useState<SensitiveAccessEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   async function toggle() {
     const next = !open
     setOpen(next)
     if (next && rows === null) {
-      const r = await send<KidHealthAccessLogEntry[]>(`/api/children/${kidId}/health/access-log`)
+      const r = await send<SensitiveAccessEntry[]>(`/api/children/${kidId}/health/access-log`)
       if (r.ok) setRows(r.data ?? [])
       else setError(r.error)
     }
@@ -116,7 +129,7 @@ function AccessLogPanel({ kidId }: { kidId: string }) {
                         <td style={{ padding: "6px 8px", fontFamily: "var(--kh-font-mono)", fontSize: 11.5, whiteSpace: "nowrap" }}>{formatDateTime(r.created_at)}</td>
                         <td style={{ padding: "6px 8px" }}>{r.user_name ?? "—"}</td>
                         <td style={{ padding: "6px 8px", textTransform: "capitalize" }}>{r.action}</td>
-                        <td style={{ padding: "6px 8px", color: "var(--kh-ink-500)" }}>{(r.context ?? "").replace(/_/g, " ")}</td>
+                        <td style={{ padding: "6px 8px", color: "var(--kh-ink-500)" }}>{r.context.replace(/_/g, " ")}{r.subject_type === "class" ? " (whole class)" : r.subject_type === "tenant" ? " (all children)" : ""}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -141,7 +154,7 @@ export function HealthTab({ kidId, kidName, guardians, staff, viewerId }: {
   const [editing, setEditing] = useState<Editing | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  // Each load is one logged view (kid_health_access_log), so reload only after a change.
+  // Each load is one logged view (sensitive_data_access_log), so reload only after a change.
   const load = useCallback(async () => {
     const r = await send<KidHealthRecord & { access: HealthAccess }>(`/api/children/${kidId}/health`)
     if (r.ok) { setRecord(r.data); setError(null) } else setError(r.error)
@@ -178,7 +191,20 @@ export function HealthTab({ kidId, kidName, guardians, staff, viewerId }: {
   let modal: React.ReactNode = null
   if (editing) {
     const base = `/api/children/${kidId}/health`
-    if (editing.kind === "medication-logs") {
+    if (editing.kind === "convert") {
+      const note = editing.note
+      const initial = values(ALLERGY_FIELDS, null, convertDefaults(note))
+      modal = (
+        <RecordFormModal title="Convert to allergy" sub={`${kidName} · the imported note is removed when you save`} fields={ALLERGY_FIELDS}
+          initial={initial} submitLabel="Save allergy"
+          onClose={() => setEditing(null)}
+          onSubmit={async (v) => {
+            const r = await send(`${base}/notes/${note.id}/convert`, "POST", toPayload(ALLERGY_FIELDS, v))
+            if (r.ok) load()
+            return r.error
+          }} />
+      )
+    } else if (editing.kind === "medication-logs") {
       const fields = logFields(staff, viewerId)
       modal = (
         <RecordFormModal title={`Record dose — ${editing.plan.name}`} sub={`${kidName} · given by you, now`} fields={fields}
@@ -250,16 +276,26 @@ export function HealthTab({ kidId, kidName, guardians, staff, viewerId }: {
         </div>
         {record.medical_notes.length === 0 ? <p style={{ margin: 0, fontSize: 13, color: "var(--kh-ink-400)" }}>No medical notes.</p> : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {record.medical_notes.map((n) => (
-              <div key={n.id} style={rowBox}>
+            {record.medical_notes.map((n) => {
+              const legacy = isLegacyNoteType(n.type)
+              return (
+              <div key={n.id} style={{ ...rowBox, borderColor: legacy ? "#E8C27A" : "var(--kh-border)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 10.5, fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em", color: "var(--kh-ink-400)" }}>{n.type}</span>
+                  {legacy && <span style={{ fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999, background: "#FDF3E1", color: "#8A5A12" }}>Needs review</span>}
+                  <span style={{ fontSize: 10.5, fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em", color: "var(--kh-ink-400)" }}>{NOTE_TYPE_LABELS[n.type] ?? n.type}</span>
                   <span style={{ fontWeight: 600, fontSize: 13.5 }}>{n.title}</span>
-                  {access.edit && <RowActions onEdit={() => setEditing({ kind: "notes", item: n })} onDelete={() => remove("notes", n.id, "note")} />}
+                  {access.edit && (
+                    <div style={{ display: "flex", gap: 6, marginLeft: "auto", flexWrap: "wrap" }}>
+                      {legacy && <button type="button" className="kh-btn" style={{ fontSize: 11.5, padding: "3px 9px" }} onClick={() => setEditing({ kind: "convert", note: n })}>Convert to allergy</button>}
+                      <RowActions onEdit={() => setEditing({ kind: "notes", item: n })} onDelete={() => remove("notes", n.id, "note")} />
+                    </div>
+                  )}
                 </div>
+                {legacy && <div style={{ marginTop: 4, fontSize: 11.5, color: "var(--kh-ink-500)" }}>Copied from the old free-text field. Convert it to an allergy, or edit it and pick a type.</div>}
                 {n.notes && <div style={{ marginTop: 6, fontSize: 12.5, whiteSpace: "pre-wrap" }}>{n.notes}</div>}
               </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </div>

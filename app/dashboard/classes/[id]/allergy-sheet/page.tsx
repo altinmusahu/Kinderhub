@@ -17,8 +17,8 @@ export const dynamic = "force-dynamic"
 const cell = { padding: "9px 10px", borderBottom: "1px solid var(--kh-ink-100)", verticalAlign: "top", fontSize: 12.5 } as const
 const head = { ...cell, fontSize: 10.5, fontWeight: 600, color: "var(--kh-ink-500)", textTransform: "uppercase", letterSpacing: ".05em", textAlign: "left" } as const
 
-// Printable allergy sheet for one class. Opening it logs a kid_health_access_log 'export' row
-// per child on the sheet (it is made to leave the system on paper).
+// Printable allergy sheet for one class. Opening it logs one sensitive_data_access_log 'export' row
+// listing every child on the sheet (it is made to leave the system on paper).
 export default async function AllergySheetPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const store = await cookies()

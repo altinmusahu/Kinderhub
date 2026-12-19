@@ -6,7 +6,7 @@ import { toCsv } from "@/lib/csv"
 import { KidHealthService } from "@/app/api/modules/kid_health/kid_health.service"
 import { errorResponse } from "../_shared"
 
-// Owner only. Every child included gets a kid_health_access_log 'export' row (written before
+// Owner only. Logs one sensitive_data_access_log 'export' row listing every child included (written before
 // the file is returned — if logging fails, no file).
 export async function GET() {
   try {

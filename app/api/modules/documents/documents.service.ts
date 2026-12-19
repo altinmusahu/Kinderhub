@@ -13,7 +13,7 @@ export const DocumentsService = {
   async getAllForTenant(tenantId: string): Promise<DocumentWithSubject[]> {
     const [{ familyName, userName, kidName, parentName }, documents] = await Promise.all([
       DocumentsRepository.findTenantSubjects(tenantId),
-      DocumentsRepository.findAllRaw(),
+      DocumentsRepository.findAllRaw(tenantId),
     ])
 
     const scoped = documents.filter((d) =>
@@ -51,12 +51,13 @@ export const DocumentsService = {
         subject_type: subjectType,
         created_at: d.created_at,
         class_id: d.class_id ?? null,
+        category: d.category ?? null,
       }
     })
   },
 
   async upload(input: UploadDocumentInput): Promise<DocumentWithSubject> {
-    const { tenant_id, file, kid_id, user_id, family_id, parent_id, class_id } = input
+    const { tenant_id, file, kid_id, user_id, family_id, parent_id, class_id, category } = input
     if (!kid_id && !user_id && !family_id && !parent_id) {
       throw new Error("Select a family, staff member, parent, or child for this document")
     }
@@ -66,7 +67,7 @@ export const DocumentsService = {
 
     await DocumentsRepository.uploadFile(storagePath, file)
 
-    const created = await DocumentsRepository.create({ file_url: storagePath, kid_id, user_id, family_id, parent_id, class_id, tenant_id })
+    const created = await DocumentsRepository.create({ file_url: storagePath, kid_id, user_id, family_id, parent_id, class_id, tenant_id, category })
     const signedUrl = await DocumentsRepository.createSignedUrl(storagePath)
 
     return {
@@ -78,6 +79,7 @@ export const DocumentsService = {
       family_id: created.family_id,
       parent_id: created.parent_id,
       class_id: created.class_id,
+      category: created.category ?? null,
       subject_name: null,
       subject_type: kid_id ? "Child" : user_id ? "Staff" : parent_id ? "Parent" : "Family",
       created_at: created.created_at,

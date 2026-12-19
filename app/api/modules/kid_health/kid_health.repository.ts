@@ -1,8 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { tenantKidTable } from "@/lib/tenant-table"
-import type { HealthAccessAction, HealthAccessContext } from "@/lib/kid-health"
 import type {
-  KidAllergy, KidHealthAccessLogEntry, KidMedicalNote, KidMedicationLog, KidMedicationPlan,
+  KidAllergy, KidMedicalNote, KidMedicationLog, KidMedicationPlan,
 } from "./kid_health.types"
 
 const LOG_COLUMNS = `
@@ -25,6 +24,19 @@ function toLog(raw: RawLog): KidMedicationLog {
 export const KidHealthRepository = {
   allergies: tenantKidTable<KidAllergy>("kid_allergies"),
   notes: tenantKidTable<KidMedicalNote>("kid_medical_notes", "*", { column: "created_at", ascending: true }),
+
+  /** Only the 'dietary' notes — the one note type shown without kid_health. */
+  async dietaryNotesForKid(tenantId: string, kidId: string): Promise<KidMedicalNote[]> {
+    const { data, error } = await supabaseAdmin
+      .from("kid_medical_notes")
+      .select("id, tenant_id, kid_id, type, title, notes, created_at, updated_at")
+      .eq("tenant_id", tenantId)
+      .eq("kid_id", kidId)
+      .eq("type", "dietary")
+      .order("created_at", { ascending: true })
+    if (error) throw new Error(error.message)
+    return (data ?? []) as KidMedicalNote[]
+  },
   medications: tenantKidTable<KidMedicationPlan>("kid_medication_plans", "*", { column: "start_date", ascending: false }),
   medicationLogsTable: tenantKidTable<RawLog>("kid_medication_logs", LOG_COLUMNS),
 
@@ -85,27 +97,6 @@ export const KidHealthRepository = {
     return (data ?? []).map((k) => {
       const cls = one(k.classes as { name: string } | { name: string }[] | null)
       return { id: k.id, firstname: k.firstname, lastname: k.lastname, date_of_birth: k.date_of_birth, class_name: cls?.name ?? null }
-    })
-  },
-
-  async insertAccessLog(rows: { tenant_id: string; kid_id: string; user_id: string; action: HealthAccessAction; context: HealthAccessContext }[]): Promise<void> {
-    if (rows.length === 0) return
-    const { error } = await supabaseAdmin.from("kid_health_access_log").insert(rows)
-    if (error) throw new Error(error.message)
-  },
-
-  async findAccessLog(tenantId: string, kidId: string, limit = 200): Promise<KidHealthAccessLogEntry[]> {
-    const { data, error } = await supabaseAdmin
-      .from("kid_health_access_log")
-      .select("id, kid_id, user_id, action, context, created_at, users ( name, lastname )")
-      .eq("tenant_id", tenantId)
-      .eq("kid_id", kidId)
-      .order("created_at", { ascending: false })
-      .limit(limit)
-    if (error) throw new Error(error.message)
-    return (data ?? []).map((r) => {
-      const u = one(r.users as Person | Person[] | null)
-      return { id: r.id, kid_id: r.kid_id, user_id: r.user_id, user_name: fullName(u), action: r.action, context: r.context, created_at: r.created_at }
     })
   },
 }

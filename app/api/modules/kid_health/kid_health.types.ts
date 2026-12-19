@@ -1,6 +1,6 @@
-import type { AllergenCategory, HealthAccessAction, HealthAccessContext, MedicalNoteType, Severity } from "@/lib/kid-health"
+import type { AllergenCategory, MedicalNoteType, Severity } from "@/lib/kid-health"
 
-// Sensitive (nFADP). Only read through KidHealthService, which writes kid_health_access_log.
+// Sensitive (nFADP). Only read through KidHealthService, which logs every access in sensitive_data_access_log.
 
 export type KidAllergy = {
   id: string
@@ -59,16 +59,6 @@ export type KidMedicationLog = {
   created_at: string
   given_by_name?: string | null
   witnessed_by_name?: string | null
-}
-
-export type KidHealthAccessLogEntry = {
-  id: string
-  kid_id: string
-  user_id: string
-  user_name: string | null
-  action: HealthAccessAction
-  context: HealthAccessContext | null
-  created_at: string
 }
 
 export type KidHealthRecord = {

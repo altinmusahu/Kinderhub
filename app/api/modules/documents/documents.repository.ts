@@ -40,10 +40,11 @@ export const DocumentsRepository = {
     }
   },
 
-  async findAllRaw(): Promise<Documents[]> {
+  async findAllRaw(tenantId: string): Promise<Documents[]> {
     const { data, error } = await supabaseAdmin
       .from("documents")
-      .select("id, file_url, kid_id, user_id, family_id, parent_id, class_id, created_at")
+      .select("id, file_url, kid_id, user_id, family_id, parent_id, class_id, category, created_at")
+      .eq("tenant_id", tenantId)
       .order("created_at", { ascending: false })
     if (error) throw new Error(error.message)
     return data ?? []

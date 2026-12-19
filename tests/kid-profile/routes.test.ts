@@ -47,6 +47,7 @@ import { GET as getHealth } from "@/app/api/children/[id]/health/route"
 import { POST as createHealth } from "@/app/api/children/[id]/health/[entity]/route"
 import { DELETE as deleteHealth } from "@/app/api/children/[id]/health/[entity]/[itemId]/route"
 import { GET as getAccessLog } from "@/app/api/children/[id]/health/access-log/route"
+import { POST as convertNote } from "@/app/api/children/[id]/health/[entity]/[itemId]/convert/route"
 import { GET as getCare } from "@/app/api/children/[id]/care/route"
 import { POST as createCare } from "@/app/api/children/[id]/care/[entity]/route"
 import { PUT as putDiet } from "@/app/api/children/[id]/diet/route"
@@ -61,15 +62,18 @@ const req = (method: string, body?: unknown, url = "http://x/api") =>
 // Every child route gets the same param bag; unused keys are ignored by the handler.
 const kidParams = (extra: { entity?: string; itemId?: string } = {}) => ({ params: Promise.resolve({ id: KID, entity: "", itemId: "", ...extra }) })
 const allergy = { allergen: "Peanuts", allergen_category: "peanut", severity: "anaphylaxis" }
-const logged = () => h.db.queries.filter((q) => q.table === "kid_health_access_log").flatMap((q) => q.payload as Record<string, unknown>[])
+const logged = () => h.db.queries.filter((q) => q.table === "sensitive_data_access_log" && q.op === "insert").map((q) => q.payload as Record<string, unknown>)
 
 function resolve(q: Query) {
   if (q.table === "kids" && q.eq.id) return { data: h.kidInTenant && q.eq.tenant_id === T1 ? { id: KID, family_id: FAMILY, class_id: CLASS, firstname: "Mia", lastname: "Keller" } : null, error: null }
   if (q.table === "kids" && q.eq.class_id) return { data: [{ id: KID, firstname: "Mia", lastname: "Keller", date_of_birth: "2022-01-01" }], error: null }
   if (q.table === "kids") return { data: [{ id: KID, firstname: "Mia", lastname: "Keller", date_of_birth: "2022-01-01", gender: "Girl", personal_number: null, classes: { name: "Willow" }, families: { name: "Keller" } }], error: null }
-  if (q.table === "kid_health_access_log") return { data: q.op === "select" ? [] : null, error: null }
+  if (q.table === "sensitive_data_access_log") return { data: q.op === "select" ? [{ id: "l1", user_id: ME, resource: "kid_health", action: "view", context: "profile", subject_type: "kid", created_at: "2026-12-19T08:00:00Z", users: { name: "Ana", lastname: "Muster" } }] : null, error: null }
   if (q.table === "kid_allergies" && q.op === "insert") return { data: { id: "a1", ...(q.payload as object) }, error: null }
   if (q.table === "kid_allergies") return { data: [{ id: "a1", kid_id: KID, allergen: "Peanuts", allergen_category: "peanut", severity: "anaphylaxis" }], error: null }
+  if (q.table === "kid_medical_notes" && q.op === "select" && q.eq.id) return { data: { id: q.eq.id, kid_id: KID, type: "legacy_allergy", title: "Imported from previous field", notes: "Peanuts" }, error: null }
+  if (q.table === "kid_medical_notes" && q.op === "delete") return { data: [{ id: q.eq.id }], error: null }
+  if (q.table === "kid_allergies" && q.op === "delete") return { data: [{ id: q.eq.id }], error: null }
   if (["kid_medical_notes", "kid_medication_plans", "kid_medication_logs", "kid_emergency_contacts"].includes(q.table)) return { data: [], error: null }
   if (q.table === "kid_pickup_restrictions" && q.op === "insert") return { data: { id: "r1", ...(q.payload as object) }, error: null }
   if (q.table === "kid_pickup_restrictions") return { data: h.restrictions, error: null }
@@ -117,7 +121,7 @@ describe("Health tab API", () => {
     h.health = { view: true, edit: false, full: false }
     const res = await getHealth(req("GET"), kidParams())
     expect(res.status).toBe(200)
-    expect(logged()).toEqual([{ tenant_id: T1, kid_id: KID, user_id: ME, action: "view", context: "profile" }])
+    expect(logged()).toEqual([{ tenant_id: T1, user_id: ME, resource: "kid_health", action: "view", context: "profile", subject_type: "kid", subject_id: KID, kid_ids: [KID] }])
   })
   it("view can't create (403); edit can (201) and the activity entry names only the child", async () => {
     h.health = { view: true, edit: false, full: false }
@@ -141,7 +145,41 @@ describe("Health tab API", () => {
     h.health = { view: true, edit: true, full: false }
     expect((await getAccessLog(req("GET"), kidParams())).status).toBe(403)
     h.health = { view: true, edit: true, full: true }
-    expect((await getAccessLog(req("GET"), kidParams())).status).toBe(200)
+    const res = await getAccessLog(req("GET"), kidParams())
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual([expect.objectContaining({ user_name: "Ana Muster", action: "view" })])
+    // Reads the one access-log table, filtered to this child inside the caller's tenant.
+    const read = h.db.queries.find((q) => q.table === "sensitive_data_access_log" && q.op === "select")
+    expect(read?.eq).toEqual({ tenant_id: T1 })
+    expect(read?.contains).toEqual({ kid_ids: [KID] })
+  })
+})
+
+describe("Convert to allergy API", () => {
+  const NOTE = "99999999-9999-4999-8999-999999999990"
+  const convert = (body: unknown, entity = "notes") => convertNote(req("POST", body), kidParams({ entity, itemId: NOTE }))
+  it("needs kid_health edit", async () => {
+    h.health = { view: true, edit: false, full: false }
+    expect((await convert(allergy)).status).toBe(403)
+    expect(h.db.queries.some((q) => q.table === "kid_allergies")).toBe(false)
+  })
+  it("404 for another tenant's child and for anything but notes", async () => {
+    h.health = { view: true, edit: true, full: false }
+    expect((await convert(allergy, "allergies")).status).toBe(404)
+    h.kidInTenant = false
+    expect((await convert(allergy)).status).toBe(404)
+  })
+  it("400 when category or severity is missing (nothing is guessed)", async () => {
+    h.health = { view: true, edit: true, full: false }
+    expect((await convert({ allergen: "Peanuts" })).status).toBe(400)
+  })
+  it("201: the allergy is added, the note removed, and the activity entry names only the child", async () => {
+    h.health = { view: true, edit: true, full: false }
+    const res = await convert(allergy)
+    expect(res.status).toBe(201)
+    expect(h.db.queries.find((q) => q.table === "kid_medical_notes" && q.op === "delete")?.eq).toEqual({ tenant_id: T1, kid_id: KID, id: NOTE })
+    expect(logActivity).toHaveBeenCalledWith(expect.anything(), "updated", "Health record", "Mia Keller", { id: KID })
+    expect(JSON.stringify(logActivity.mock.calls)).not.toMatch(/Peanut/i)
   })
 })
 
@@ -217,7 +255,7 @@ describe("menu allergen names", () => {
     h.classHealth = { view: true, edit: false, full: false }
     const res = await getMenuNames(req("GET", undefined, url), params)
     expect(await res.json()).toEqual([{ kid_id: KID, name: "Mia Keller", allergens: ["peanut"] }])
-    expect(logged()).toEqual([expect.objectContaining({ kid_id: KID, action: "view", context: "menu" })])
+    expect(logged()).toEqual([expect.objectContaining({ subject_type: "class", subject_id: CLASS, kid_ids: [KID], action: "view", context: "menu" })])
   })
 })
 
@@ -232,7 +270,7 @@ describe("exports", () => {
     expect(res.status).toBe(200)
     expect(res.headers.get("Content-Type")).toMatch(/text\/csv/)
     expect(await res.text()).toMatch(/Mia Keller.*allergy.*Peanuts/)
-    expect(logged()).toEqual([expect.objectContaining({ kid_id: KID, action: "export", context: "health_export" })])
+    expect(logged()).toEqual([expect.objectContaining({ subject_type: "tenant", subject_id: T1, kid_ids: [KID], action: "export", context: "health_export" })])
   })
   it("the children export never contains health data", async () => {
     h.levels = { families: "view" }

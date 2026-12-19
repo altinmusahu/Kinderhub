@@ -294,24 +294,15 @@ export default function AddFamilyModal({ triggerLabel = "+ Add family" }: { trig
         if (hasCustody(g)) custodianIds.push(created.id)
       }
 
-      // 3. Custody document: upload once, on the first custodian. It covers the whole
-      //    arrangement, so every custodian's "file needed" warning is cleared.
+      // 3. Custody document: uploaded once, on the family (no specific parent), so it covers
+      //    every custodian and clears each one's "file needed" warning (lib/custody.ts).
       if (activeCustodyFile && custodianIds.length > 0) {
         const fd = new FormData()
         fd.append("file", activeCustodyFile)
-        fd.append("parent_id", custodianIds[0])
         fd.append("family_id", fam.id)
+        fd.append("category", "custody")
         const docRes = await fetch("/api/documents", { method: "POST", body: fd })
         if (!docRes.ok) { setError("Family created, but the custody document failed to upload. Add it from the family page."); return }
-
-        for (const id of custodianIds) {
-          const flagRes = await fetch(`/api/parents/${id}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ has_legal_custody_file_uploaded: true }),
-          })
-          if (!flagRes.ok) { setError("Custody document uploaded, but couldn't be confirmed. Check the family page."); return }
-        }
       }
 
       // 4. Children, then enroll each one or add them to a waitlist

@@ -1,0 +1,53 @@
+// The one read/write audit for sensitive personal data (nFADP): table sensitive_data_access_log.
+// Every view, edit or export of sensitive data writes a row through SensitiveAccessService.record()
+// BEFORE the data is returned, so there is never an unlogged access.
+
+export const SENSITIVE_RESOURCES = ["kid_health"] as const
+export type SensitiveResource = typeof SENSITIVE_RESOURCES[number]
+
+export const SENSITIVE_ACTIONS = ["view", "edit", "export"] as const
+export type SensitiveAction = typeof SENSITIVE_ACTIONS[number]
+
+/** Where the data was shown. */
+export const SENSITIVE_CONTEXTS = ["profile", "class_roster", "menu", "allergy_sheet", "health_export"] as const
+export type SensitiveContext = typeof SENSITIVE_CONTEXTS[number]
+
+/** What the access was about: one child, a whole class, or the whole organisation (exports). */
+export const SENSITIVE_SUBJECT_TYPES = ["kid", "class", "tenant"] as const
+export type SensitiveSubjectType = typeof SENSITIVE_SUBJECT_TYPES[number]
+
+export type SensitiveAccessInput = {
+  tenantId: string
+  userId: string
+  resource: SensitiveResource
+  action: SensitiveAction
+  context: SensitiveContext
+  subjectType: SensitiveSubjectType
+  subjectId: string
+  /** Children whose records were actually returned. */
+  kidIds: string[]
+}
+
+export type SensitiveAccessRow = {
+  tenant_id: string
+  user_id: string
+  resource: SensitiveResource
+  action: SensitiveAction
+  context: SensitiveContext
+  subject_type: SensitiveSubjectType
+  subject_id: string
+  kid_ids: string[]
+}
+
+/** One row of a child's access log as shown to Owners/Admins. */
+export type SensitiveAccessEntry = {
+  id: string
+  user_id: string
+  user_name: string | null
+  /** Older rows (before 20261219130000) may carry the interim resource "health". */
+  resource: string
+  action: SensitiveAction
+  context: string
+  subject_type: string
+  created_at: string
+}

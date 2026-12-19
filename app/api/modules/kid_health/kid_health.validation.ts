@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { ALLERGEN_CATEGORIES, MEDICAL_NOTE_TYPES, SEVERITIES } from "@/lib/kid-health"
+import { ALLERGEN_CATEGORIES, EDITABLE_NOTE_TYPES, MEDICAL_NOTE_TYPES, SEVERITIES } from "@/lib/kid-health"
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-12-19")
 const required = (label: string, max = 200) => z.string().trim().min(1, `${label} is required`).max(max, `${label} is too long`)
@@ -22,8 +22,13 @@ export const createAllergySchema = allergyFields.extend({
 })
 export const updateAllergySchema = allergyFields.partial()
 
+/** Every stored type, including notes imported from the old free-text columns. */
+export const medicalNoteTypeSchema = z.enum(MEDICAL_NOTE_TYPES)
+
+// Staff create and edit only the regular types. Editing an imported note means picking one of
+// these, which takes it off the "Needs review" list.
 export const createMedicalNoteSchema = z.object({
-  type: z.enum(MEDICAL_NOTE_TYPES, { message: "Pick a type" }),
+  type: z.enum(EDITABLE_NOTE_TYPES, { message: "Pick a type" }),
   title: required("Title", 160),
   notes: optionalText(4000),
 })

@@ -59,13 +59,21 @@ beforeEach(() => {
 describe("PATCH /api/parents/:id", () => {
   const params = { params: Promise.resolve({ id: "p1" }) }
 
-  it("a narrow update (custody-file flag) only writes that field", async () => {
-    const res = await patchParent(json("http://x/api/parents/p1", "PATCH", { has_legal_custody_file_uploaded: true }), params)
+  it("a narrow update only writes that field", async () => {
+    const res = await patchParent(json("http://x/api/parents/p1", "PATCH", { pick_up: true }), params)
     expect(res.status).toBe(200)
     const payload = h.parentUpdate.mock.calls[0][2] as Record<string, unknown>
     const written = Object.fromEntries(Object.entries(payload).filter(([, v]) => v !== undefined))
-    expect(written).toEqual({ has_legal_custody_file_uploaded: true })
+    expect(written).toEqual({ pick_up: true })
     expect(logActivity).toHaveBeenCalledWith(expect.anything(), "updated", "Parent", "Lea Meier", { id: "p1" })
+  })
+
+  it("never writes the old custody-file flag (it is derived from custody documents now)", async () => {
+    const res = await patchParent(json("http://x/api/parents/p1", "PATCH", { has_legal_custody_file_uploaded: true }), params)
+    expect(res.status).toBe(200)
+    const payload = h.parentUpdate.mock.calls[0][2] as Record<string, unknown>
+    expect(Object.entries(payload).filter(([, v]) => v !== undefined)).toEqual([])
+    expect(payload).not.toHaveProperty("has_legal_custody_file_uploaded")
   })
 
   it("rejects an AHV number as external reference", async () => {

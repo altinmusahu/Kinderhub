@@ -79,7 +79,8 @@ beforeEach(() => {
       { id: DOC_PARENT, tenant_id: T1, family_id: null, kid_id: null, parent_id: PARENT },
       { id: OTHER_DOC, tenant_id: T1, family_id: null, kid_id: OTHER_KID, parent_id: null },
     ],
-    billing: [{ id: BILL, family_id: FAM }],
+    // billing.tenant_id since 20261219130500; the T2 row proves the query filters on it.
+    billing: [{ id: BILL, tenant_id: T1, family_id: FAM }, { id: id(12), tenant_id: T2, family_id: FAM }],
     activities: [
       act(1, T1, FAM, "Family added"),
       act(2, T1, PARENT, "Parent updated"),
