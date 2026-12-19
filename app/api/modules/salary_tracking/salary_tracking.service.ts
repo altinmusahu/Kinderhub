@@ -18,6 +18,7 @@ export const SalaryTrackingService = {
       user_id: userId,
       date: input.date,
       salary: input.salary,
+      pay_period: input.pay_period,
       currency_id: input.currency_id,
       is_active: true,
     })

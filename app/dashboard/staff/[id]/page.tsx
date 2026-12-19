@@ -2,11 +2,13 @@ import { cookies } from "next/headers"
 import { redirect, notFound } from "next/navigation"
 import Link from "next/link"
 import { verifyToken, cookieName } from "@/lib/auth"
-import { UserService } from "@/app/api/modules/user/user.service"
+import { UserService, userByIdWithAhvVisibility, userByIdWithPayVisibility } from "@/app/api/modules/user/user.service"
+import { canEditStaffAhv, canViewStaffAhv, canViewStaffPay } from "@/lib/permissions/payroll"
 import { SalaryTrackingService } from "@/app/api/modules/salary_tracking/salary_tracking.service"
 import { UserProfilesService } from "@/app/api/modules/user_profiles/user_profiles.service"
 import { UserProfilesRepository } from "@/app/api/modules/user_profiles/user_profiles.repository"
-import { avatarColor, formatDateLong, formatDateMedium, formatMoney, initials } from "@/components/ui/helper"
+import { avatarColor, formatDate, formatDateLong, formatMoney, initials } from "@/components/ui/helper"
+import { payPeriodShort } from "@/lib/pay-period"
 import EmployeeTabs from "./EmployeeTabs"
 import MobileMenuButton from "@/app/components/dashboard/MobileMenuButton"
 import { ProfileAvatar } from "./components/ProfileAvatar"
@@ -37,8 +39,17 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
   const canView = await can(session, "staff", "view", id)
   if (!canView) return <AccessDenied />
   const canEdit = await can(session, "staff", "edit", id)
+  // Same check PATCH /api/users/:id applies to role_id changes.
+  const canManageRoles = await can(session, "settings", "full")
+  // AHV/AVS number: masked before it reaches the client unless the viewer has payroll authority.
+  const canViewAhv = await canViewStaffAhv(session, id)
+  const canEditAhv = canEdit && await canEditStaffAhv(session)
+  user = userByIdWithAhvVisibility(user, canViewAhv)
+  // Salary: only the person themselves or payroll authority (staff: full).
+  const canViewPay = await canViewStaffPay(session, id)
+  user = userByIdWithPayVisibility(user, canViewPay)
 
-  const activeSalary = await SalaryTrackingService.getActiveByUser(id)
+  const activeSalary = canViewPay ? await SalaryTrackingService.getActiveByUser(id) : null
   const profilePicture = await UserProfilesService.getByUser(id)
   const profilePictureUrl = profilePicture ? UserProfilesRepository.getPublicUrl(profilePicture.file_url) : null
 
@@ -108,7 +119,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
                 </span>
               </div>
               <div style={{ fontSize: 13.5, color: "var(--kh-ink-600)", marginTop: 3 }}>
-                {[user.user.role || "Staff Member", user.department_name, user.position_name].filter(Boolean).join(" · ")}
+                {[user.permission_role?.name, user.department_name, user.position_name].filter(Boolean).join(" · ")}
               </div>
               <div style={{ display: "flex", gap: 18, marginTop: 10, fontSize: 12, color: "var(--kh-ink-500)", flexWrap: "wrap" }}>
                 {user.user.email && (
@@ -128,7 +139,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
                   </span>
                 )}
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontFamily: "var(--kh-font-mono)", fontSize: 11 }}>
-                  {user.user.role || "Staff Member"} · ID: {user.user.id.slice(0, 8).toUpperCase()}
+                  {user.permission_role?.name ?? "No permissions role"} · ID: {user.user.id.slice(0, 8).toUpperCase()}
                 </span>
               </div>
             </div>
@@ -154,16 +165,21 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
                 </div>
                 <div style={{ fontSize: 11, color: "var(--kh-ink-400)" }}>employment</div>
               </div>
-              <div style={{ width: 1, background: "var(--kh-border)" }} />
-              <div>
-                <div style={{ fontSize: 10, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em" }}>Salary</div>
-                <div style={{ fontFamily: "var(--kh-font-serif)", fontSize: 18, color: "var(--kh-ink-900)", marginTop: 4 }}>
-                  {activeSalary ? formatMoney(activeSalary.salary, activeSalary.symbol) : "—"}
+              {canViewPay && (
+                <>
+                <div style={{ width: 1, background: "var(--kh-border)" }} />
+                <div>
+                  <div style={{ fontSize: 10, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em" }}>Salary</div>
+                  <div style={{ fontFamily: "var(--kh-font-serif)", fontSize: 18, color: "var(--kh-ink-900)", marginTop: 4 }}>
+                    {activeSalary ? formatMoney(activeSalary.salary, activeSalary.symbol) : "—"}
+                    {activeSalary && <span style={{ fontSize: 12, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-sans, inherit)" }}> {payPeriodShort(activeSalary.pay_period)}</span>}
+                  </div>
+                  <div style={{ fontSize: 11, color: "var(--kh-ink-400)" }}>
+                    {activeSalary ? `since ${formatDate(activeSalary.date)}` : "not set"}
+                  </div>
                 </div>
-                <div style={{ fontSize: 11, color: "var(--kh-ink-400)" }}>
-                  {activeSalary ? `since ${formatDateMedium(activeSalary.date)}` : "not set"}
-                </div>
-              </div>
+                </>
+              )}
             </div>
           </div>
 
@@ -172,7 +188,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
         </div>
 
         {/* All tabs + content — client component */}
-        <EmployeeTabs user={user} userId={id} canEdit={canEdit} viewerRole={session.role} />
+        <EmployeeTabs user={user} userId={id} canEdit={canEdit} canManageRoles={canManageRoles} canViewPay={canViewPay} ahvAccess={{ canView: canViewAhv, canEdit: canEditAhv }} viewerRole={session.role} />
       </div>
     </div>
   )

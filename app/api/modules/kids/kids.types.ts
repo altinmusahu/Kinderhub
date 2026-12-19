@@ -8,14 +8,14 @@ export type Kids = {
   created_at: string
   class_id: string | null
   family_id: string
-  allergy: string | null
-  special: string | null
 }
+
 
 export type KidWithClassIdNull = {
   id: string
   firstname: string
   lastname: string
+  date_of_birth: string | null
 }
 
 export type CreateKidsDto = {
@@ -27,8 +27,28 @@ export type CreateKidsDto = {
   gender: string
   class_id: string | null
   tenant_id: string
-  allergy?: string | null
-  special?: string | null
 }
 
 export type UpdateKidsDto = Partial<CreateKidsDto>
+export type KidDiet = {
+  preferences: string[]
+  notes: string | null
+  updated_at: string | null
+}
+
+export type KidProfile = Kids & {
+  family_name: string | null
+  class_name: string | null
+  waitlisted_class_names: string[]
+}
+
+/** Children export (Settings → Data & privacy). Never contains health data. */
+export type KidExportRow = {
+  firstname: string
+  lastname: string
+  date_of_birth: string | null
+  gender: string | null
+  class: string | null
+  family: string | null
+  external_reference: string | null
+}

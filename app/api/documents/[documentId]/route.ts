@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getTenant } from "@/lib/get-tenant"
 import { DocumentsService } from "@/app/api/modules/documents/documents.service"
 import { can } from "@/lib/permissions/can"
+import { logActivity } from "@/lib/log-activity"
 
 type Params = { params: Promise<{ documentId: string }> }
 
@@ -23,6 +24,7 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
     if (!allowed) return NextResponse.json({ error: "You don't have permission to delete this document" }, { status: 403 })
 
     await DocumentsService.delete(documentId, session.tenant_id)
+    logActivity(session, "deleted", "Document", undefined, { id: documentId })
     return new NextResponse(null, { status: 204 })
   } catch (error) {
     const status = error instanceof Error && error.message === "Unauthorized" ? 401 : 500

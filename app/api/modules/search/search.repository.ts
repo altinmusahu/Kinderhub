@@ -15,10 +15,11 @@ export const SearchRepository = {
     return data ?? []
   },
 
-  async searchClasses(query: string): Promise<SearchClassResult[]> {
+  async searchClasses(tenantId: string, query: string): Promise<SearchClassResult[]> {
     const { data, error } = await supabaseAdmin
       .from("classes")
       .select("id, name")
+      .eq("tenant_id", tenantId)
       .ilike("name", `%${query}%`)
       .limit(RESULT_LIMIT)
     if (error) throw new Error(error.message)

@@ -6,7 +6,7 @@ type Params = { params: Promise<{ id: string }> }
 
 export async function GET(_req: NextRequest, { params }: Params) {
   try {
-    await getTenant()
+    const { tenant_id } = await getTenant()
     const { id } = await params
 
     const { data, error } = await supabaseAdmin
@@ -14,12 +14,14 @@ export async function GET(_req: NextRequest, { params }: Params) {
       .select(`
         id,
         name,
-        average_year,
+        min_age_months,
+        max_age_months,
         starts_at,
         ends_at,
         capacity,
         locations ( name )
       `)
+      .eq("tenant_id", tenant_id)
       .or(`lead_user_id.eq.${id},assistant_user_id.eq.${id}`)
 
     if (error) throw new Error(error.message)

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react"
 import Link from "next/link"
 import { DataTable, Column } from "@/app/components/dashboard/DataTable"
 import { avatarColor, formatDate, formatMoney, initials } from "@/components/ui/helper"
+import { payPeriodShort } from "@/lib/pay-period"
 import { DepartmentFilterPills } from "./DepartmentFilterPills"
 import type { UserWithWorkTrackingAndDepartment } from "@/app/api/modules/user/user.types"
 
@@ -100,7 +101,7 @@ export function StaffDirectoryTab({ staff }: { staff: UserWithWorkTrackingAndDep
       key: "pay",
       header: "Pay",
       cellStyle: { fontSize: 13, color: "var(--kh-ink-700)", fontFamily: "var(--kh-font-mono)" },
-      cell: (s) => formatMoney(s.salary, s.salary_symbol, 0),
+      cell: (s) => s.salary == null ? "—" : `${formatMoney(s.salary, s.salary_symbol, 0)} ${payPeriodShort(s.salary_pay_period)}`,
     },
     {
       key: "actions",

@@ -26,7 +26,7 @@ export const UserRepository = {
       .from("users")
       .select(`
         *,
-        assigned_role:roles!users_role_id_fkey ( name ),
+        assigned_role:roles!users_role_id_fkey ( id, name, color, tenant_id ),
         tenants (
           name
         ),
@@ -45,6 +45,7 @@ export const UserRepository = {
           user_id,
           date,
           salary,
+          pay_period,
           is_active,
           currency_id,
           currency (
@@ -77,6 +78,10 @@ export const UserRepository = {
       ? { ...activeSalaryRaw, symbol: activeSalaryRaw.currency?.symbol }
       : null
     const address = Array.isArray(data.address) ? data.address[0] ?? null : data.address ?? null
+    const joinedRole = Array.isArray(data.assigned_role) ? data.assigned_role[0] ?? null : data.assigned_role ?? null
+    const permissionRole = joinedRole && joinedRole.tenant_id === data.tenant_id
+      ? { id: joinedRole.id as string, name: joinedRole.name as string, color: (joinedRole.color ?? null) as string | null }
+      : null
 
     return {
       user: {
@@ -85,7 +90,7 @@ export const UserRepository = {
         lastname: data.lastname,
         phone_number: data.phone_number,
         personal_number: data.personal_number,
-        role: Array.isArray(data.assigned_role) ? data.assigned_role[0]?.name ?? "Staff" : data.assigned_role?.name ?? "Staff",
+        role: permissionRole?.name ?? "",
         role_id: data.role_id ?? null,
         created_at: data.created_at,
         is_active: data.is_active,
@@ -94,6 +99,7 @@ export const UserRepository = {
         email: data.email,
         is_first_login_executed: data.is_first_login_executed,
       },
+      permission_role: permissionRole,
       position_name: activeWt?.position_name ?? null,
       tenant_name: data.tenants?.name ?? null,
       department_name: activeWt?.department?.name ?? null,
@@ -103,6 +109,15 @@ export const UserRepository = {
       salary: activeSalary,
       address,
     }
+  },
+
+  async findPersonalNumbers(tenantId: string): Promise<Map<string, string | null>> {
+    const { data, error } = await supabaseAdmin
+      .from("users")
+      .select("id, personal_number")
+      .eq("tenant_id", tenantId)
+    if (error) throw new Error(error.message)
+    return new Map((data ?? []).map((u: { id: string; personal_number: string | null }) => [u.id, u.personal_number ?? null]))
   },
 
   async findByEmail(email: string): Promise<User | null> {
@@ -141,6 +156,7 @@ export const UserRepository = {
         ),
         salary_tracking!salary_tracking_user_id_fkey (
           salary,
+          pay_period,
           is_active,
           currency:currency_id ( symbol )
         )
@@ -184,6 +200,7 @@ export const UserRepository = {
         position_name: wt?.position_name ?? null,
         salary: activeSalary?.salary ?? null,
         salary_symbol: salaryCurrency?.symbol ?? null,
+        salary_pay_period: activeSalary?.pay_period ?? null,
       }
     })
   },

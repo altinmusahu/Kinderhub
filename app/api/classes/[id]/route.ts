@@ -3,6 +3,7 @@ import { getTenant } from "@/lib/get-tenant"
 import { ClassesService } from "@/app/api/modules/classes/classes.service"
 import { updateClassSchema } from "@/app/api/modules/classes/classes.validation"
 import { can } from "@/lib/permissions/can"
+import { logActivity } from "@/lib/log-activity"
 import { ZodError } from "zod"
 
 type Params = { params: Promise<{ id: string }> }
@@ -17,11 +18,12 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     const body = await req.json()
     const parsed = updateClassSchema.parse(body)
-    const cls = await ClassesService.update(id, parsed)
+    const cls = await ClassesService.update(id, session.tenant_id, parsed)
+    logActivity(session, "updated", "Class", cls.name, { id })
     return NextResponse.json(cls)
   } catch (e) {
     if (e instanceof ZodError) return NextResponse.json({ error: e.issues[0]?.message ?? "Validation error" }, { status: 400 })
-    const status = e instanceof Error && e.message === "Unauthorized" ? 401 : 500
+    const status = e instanceof Error && e.message === "Unauthorized" ? 401 : e instanceof Error && e.message === "Class not found" ? 404 : 500
     return NextResponse.json({ error: e instanceof Error ? e.message : "Error" }, { status })
   }
 }
@@ -34,10 +36,11 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
     const allowed = await can(session, "classes", "full", id)
     if (!allowed) return NextResponse.json({ error: "You don't have permission to delete this class" }, { status: 403 })
 
-    await ClassesService.delete(id)
+    await ClassesService.delete(id, session.tenant_id)
+    logActivity(session, "deleted", "Class", undefined, { id })
     return new NextResponse(null, { status: 204 })
   } catch (e) {
-    const status = e instanceof Error && e.message === "Unauthorized" ? 401 : 500
+    const status = e instanceof Error && e.message === "Unauthorized" ? 401 : e instanceof Error && e.message === "Class not found" ? 404 : 500
     return NextResponse.json({ error: e instanceof Error ? e.message : "Error" }, { status })
   }
 }

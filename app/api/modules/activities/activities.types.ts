@@ -6,12 +6,16 @@ export type Activities = {
   activity: string
   created_at: string
   tenant_id: string
+  entity_type: string | null
+  entity_id: string | null
 }
 
 export type CreateActivitiesDto = {
   executor_id: string
   activity: string
   tenant_id: string
+  entity_type?: string | null
+  entity_id?: string | null
 }
 
 export type UpdateActivitiesDto = Partial<CreateActivitiesDto>

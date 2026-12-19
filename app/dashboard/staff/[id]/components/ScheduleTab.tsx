@@ -1,4 +1,5 @@
 "use client"
+import { formatAgeRange } from "@/lib/age-range"
 
 import { useState } from "react"
 import type { ClassRow } from "./types"
@@ -60,7 +61,7 @@ export function ScheduleTab({ userId }: { userId: string }) {
               <div key={d} style={{ borderLeft: "1px solid var(--kh-border-soft)", padding: "10px 12px" }}>
                 <div style={{ background: "linear-gradient(180deg,#FEF0E8,#FDE8DA)", borderLeft: "3px solid #D2592F", borderRadius: 6, padding: "8px 10px" }}>
                   <div style={{ fontSize: 12, fontWeight: 600, color: "#7A2810" }}>{cls.name}</div>
-                  <div style={{ fontSize: 11, color: "#B24420", marginTop: 2 }}>Age {cls.average_year}</div>
+                  <div style={{ fontSize: 11, color: "#B24420", marginTop: 2 }}>Age {formatAgeRange(cls)}</div>
                   {cls.locations && <div style={{ fontSize: 10.5, color: "#B24420", marginTop: 2, opacity: 0.8 }}>{cls.locations.name}</div>}
                 </div>
               </div>
@@ -79,7 +80,7 @@ export function ScheduleTab({ userId }: { userId: string }) {
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
                 <span style={{ color: "var(--kh-ink-400)" }}>Age group</span>
-                <span style={{ color: "var(--kh-ink-700)" }}>{cls.average_year}</span>
+                <span style={{ color: "var(--kh-ink-700)" }}>{formatAgeRange(cls)}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
                 <span style={{ color: "var(--kh-ink-400)" }}>Time</span>

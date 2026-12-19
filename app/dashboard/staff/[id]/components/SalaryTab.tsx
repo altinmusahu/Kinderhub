@@ -3,7 +3,8 @@
 import { useEffect, useState, useTransition } from "react"
 import type { SalaryRow } from "./types"
 import type { Currency } from "@/app/api/modules/currency/currency.types"
-import { formatDateMedium, formatMoney } from "@/components/ui/helper"
+import { formatDate, formatMoney } from "@/components/ui/helper"
+import { DEFAULT_PAY_PERIOD, PAY_PERIODS, payPeriodOption, payPeriodPer, payPeriodShort } from "@/lib/pay-period"
 
 const fieldStyle: React.CSSProperties = {
   background: "var(--kh-ink-50)", border: "1px solid var(--kh-border)", borderRadius: 6,
@@ -32,7 +33,7 @@ function AddSalaryForm({ userId, onAdded }: { userId: string; onAdded: (row: Sal
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const fd = new FormData(e.currentTarget)
-    const body = { date: fd.get("date"), salary: fd.get("salary"), currency_id: fd.get("currency_id") }
+    const body = { date: fd.get("date"), salary: fd.get("salary"), currency_id: fd.get("currency_id"), pay_period: fd.get("pay_period") }
     startSave(async () => {
       const res = await fetch(`/api/users/${userId}/salary`, {
         method: "POST",
@@ -76,6 +77,12 @@ function AddSalaryForm({ userId, onAdded }: { userId: string; onAdded: (row: Sal
             <input name="salary" type="number" step="0.01" min="0.01" required placeholder="e.g. 3500" style={fieldStyle} />
           </div>
           <div>
+            <label style={labelStyle}>Pay period *</label>
+            <select name="pay_period" required defaultValue={DEFAULT_PAY_PERIOD} style={fieldStyle}>
+              {PAY_PERIODS.map(p => <option key={p} value={p}>{payPeriodOption(p)}</option>)}
+            </select>
+          </div>
+          <div>
             <label style={labelStyle}>Currency *</label>
             <select name="currency_id" required defaultValue="" style={fieldStyle}>
               <option value="" disabled>Select currency…</option>
@@ -101,7 +108,8 @@ function AddSalaryForm({ userId, onAdded }: { userId: string; onAdded: (row: Sal
   )
 }
 
-export function SalaryTab({ userId }: { userId: string }) {
+// canEdit = payroll authority (staff: full), the level POST/DELETE /api/users/:id/salary require.
+export function SalaryTab({ userId, canEdit }: { userId: string; canEdit: boolean }) {
   const [rows, setRows] = useState<SalaryRow[] | null>(null)
   const [loading, setLoading] = useState(false)
   const [loaded, setLoaded] = useState(false)
@@ -148,7 +156,7 @@ export function SalaryTab({ userId }: { userId: string }) {
           <h2 style={{ fontFamily: "var(--kh-font-serif)", fontSize: 22, margin: 0 }}>Salary</h2>
           <p style={{ fontSize: 13, color: "var(--kh-ink-400)", margin: "4px 0 0" }}>Compensation history for this employee</p>
         </div>
-        <AddSalaryForm userId={userId} onAdded={handleAdded} />
+        {canEdit && <AddSalaryForm userId={userId} onAdded={handleAdded} />}
       </div>
 
       {error && <p style={{ fontSize: 12, color: "#D2592F", marginBottom: 12 }}>{error}</p>}
@@ -165,8 +173,9 @@ export function SalaryTab({ userId }: { userId: string }) {
           <div>
             <div style={{ fontSize: 10.5, color: "#B24420", textTransform: "uppercase", letterSpacing: ".05em" }}>Current salary</div>
             <div style={{ fontFamily: "var(--kh-font-serif)", fontSize: 26, color: "#7A2810", marginTop: 4 }}>{formatMoney(current.salary, current.symbol)}</div>
+            <div style={{ fontSize: 11.5, color: "#B24420", marginTop: 2 }}>{payPeriodPer(current.pay_period)}</div>
           </div>
-          <div style={{ fontSize: 12, color: "#B24420" }}>Effective {formatDateMedium(current.date)}</div>
+          <div style={{ fontSize: 12, color: "#B24420" }}>Effective {formatDate(current.date)}</div>
         </div>
       )}
 
@@ -182,7 +191,10 @@ export function SalaryTab({ userId }: { userId: string }) {
           {rows.map(row => (
             <div key={row.id} className="kh-card" style={{ padding: "12px 16px", display: "flex", alignItems: "center", gap: 14 }}>
               <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, color: "var(--kh-ink-900)" }}>{formatMoney(row.salary, row.symbol)}</div>
+                <div style={{ fontSize: 14, fontWeight: 600, color: "var(--kh-ink-900)" }}>
+                  {formatMoney(row.salary, row.symbol)}{" "}
+                  <span style={{ fontSize: 11.5, fontWeight: 400, color: "var(--kh-ink-400)" }}>{payPeriodShort(row.pay_period)}</span>
+                </div>
                 {row.is_active && (
                   <span style={{ fontSize: 10, fontWeight: 600, background: "#E8F5EC", color: "#3A8C50", borderRadius: 99, padding: "2px 8px" }}>
                     Current
@@ -190,16 +202,18 @@ export function SalaryTab({ userId }: { userId: string }) {
                 )}
               </div>
               <div style={{ fontSize: 11, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)", flexShrink: 0 }}>
-                {formatDateMedium(row.date)}
+                {formatDate(row.date)}
               </div>
-              <button
-                className="kh-btn"
-                style={{ fontSize: 12, color: "#D2592F", borderColor: "#F0C4A8", flexShrink: 0 }}
-                onClick={() => handleDelete(row)}
-                disabled={deleting === row.id}
-              >
-                {deleting === row.id ? "…" : "Delete"}
-              </button>
+              {canEdit && (
+                <button
+                  className="kh-btn"
+                  style={{ fontSize: 12, color: "#D2592F", borderColor: "#F0C4A8", flexShrink: 0 }}
+                  onClick={() => handleDelete(row)}
+                  disabled={deleting === row.id}
+                >
+                  {deleting === row.id ? "…" : "Delete"}
+                </button>
+              )}
             </div>
           ))}
         </div>

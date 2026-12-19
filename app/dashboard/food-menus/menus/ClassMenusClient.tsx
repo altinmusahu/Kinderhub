@@ -1,10 +1,16 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Printer, Users, Copy, X, Check } from "lucide-react"
+import { Printer, Users, Copy, X, Check, AlertTriangle } from "lucide-react"
 import { Spinner } from "@/components/ui/Spinner"
 import type { ClassMenuCell, MealType } from "@/app/api/modules/class_menus/class_menus.types"
 import { formatDateShort, formatTime } from "@/components/ui/helper"
+import { ALLERGEN_CATEGORIES, ALLERGEN_LABELS, type AllergenCategory } from "@/lib/kid-health"
+
+type AffectedState = { key: string; loading: boolean; names: { kid_id: string; name: string; allergens: string[] }[] | null; error: string | null }
+
+// "other" carries no information about the dish, so it's not offered as a tag.
+const TAGGABLE = ALLERGEN_CATEGORIES.filter((c) => c !== "other")
 
 type ClassLight = { id: string; name: string }
 
@@ -38,6 +44,9 @@ export default function ClassMenusClient({ readOnly = false }: { readOnly?: bool
   const [cells, setCells] = useState<ClassMenuCell[] | null>(null)
   const [editingKey, setEditingKey] = useState<string | null>(null)
   const [draft, setDraft] = useState("")
+  const [draftTags, setDraftTags] = useState<string[]>([])
+  const [canSeeNames, setCanSeeNames] = useState(false)
+  const [affected, setAffected] = useState<AffectedState | null>(null)
   const [saving, setSaving] = useState<string | null>(null)
   const [lastEdited, setLastEdited] = useState<{ name: string; at: string } | null>(null)
   const [copyOpen, setCopyOpen] = useState(false)
@@ -59,8 +68,29 @@ export default function ClassMenusClient({ readOnly = false }: { readOnly?: bool
     setCells(null)
     fetch(`/api/classes/${activeClassId}/menus?week=${weekStart}`)
       .then(r => r.json())
-      .then(d => setCells(d.cells))
+      .then(d => { setCells(d.cells); setCanSeeNames(!!d.can_see_affected_names); setAffected(null) })
   }, [activeClassId, weekStart])
+
+  // Refetch after a save so the affected-children counts follow the new allergen tags.
+  function loadWeek(classId: string, week: string) {
+    return fetch(`/api/classes/${classId}/menus?week=${week}`)
+      .then(r => r.json())
+      .then(d => { setCells(d.cells); setCanSeeNames(!!d.can_see_affected_names) })
+  }
+
+  async function showAffected(cell: ClassMenuCell) {
+    const key = cellKey(cell.date, cell.meal_type)
+    if (affected?.key === key) { setAffected(null); return }
+    if (!canSeeNames) { setAffected({ key, loading: false, names: null, error: null }); return }
+    setAffected({ key, loading: true, names: null, error: null })
+    try {
+      const res = await fetch(`/api/classes/${activeClassId}/menus/allergens?date=${cell.date}&meal_type=${cell.meal_type}`)
+      const body = await res.json()
+      setAffected({ key, loading: false, names: res.ok ? body : null, error: res.ok ? null : body.error ?? "Couldn't load names" })
+    } catch {
+      setAffected({ key, loading: false, names: null, error: "Couldn't load names" })
+    }
+  }
 
   function cellKey(date: string, mealType: MealType) {
     return `${date}_${mealType}`
@@ -70,27 +100,32 @@ export default function ClassMenusClient({ readOnly = false }: { readOnly?: bool
     if (readOnly) return
     setEditingKey(cellKey(cell.date, cell.meal_type))
     setDraft(cell.description ?? "")
+    setDraftTags(cell.allergen_categories ?? [])
   }
 
   async function commitEdit(cell: ClassMenuCell) {
     const key = cellKey(cell.date, cell.meal_type)
     setEditingKey(null)
-    if (draft.trim() === (cell.description ?? "")) return
+    const sameTags = [...draftTags].sort().join() === [...(cell.allergen_categories ?? [])].sort().join()
+    if (draft.trim() === (cell.description ?? "") && sameTags) return
+    if (!draft.trim()) return
 
     setSaving(key)
     try {
       const res = await fetch(`/api/classes/${activeClassId}/menus`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ date: cell.date, meal_type: cell.meal_type, description: draft.trim() }),
+        body: JSON.stringify({ date: cell.date, meal_type: cell.meal_type, description: draft.trim(), allergen_categories: draftTags }),
       })
       if (res.ok) {
         const saved = await res.json()
         setCells(prev => (prev ?? []).map(c =>
           c.date === cell.date && c.meal_type === cell.meal_type
-            ? { ...c, description: saved.description, id: saved.id, created_by_name: saved.created_by_name }
+            ? { ...c, description: saved.description, allergen_categories: saved.allergen_categories, id: saved.id, created_by_name: saved.created_by_name }
             : c
         ))
+        // Refresh the affected-children counts for the new tags.
+        if (activeClassId) loadWeek(activeClassId, weekStart)
         if (saved.created_by_name) {
           setLastEdited({ name: saved.created_by_name, at: formatTime(new Date()) })
         }
@@ -221,17 +256,37 @@ export default function ClassMenusClient({ readOnly = false }: { readOnly?: bool
                       return (
                         <td key={date} style={{ padding: "6px 8px", verticalAlign: "top", minWidth: 150 }}>
                           {isEditing ? (
-                            <textarea
-                              autoFocus
-                              value={draft}
-                              onChange={e => setDraft(e.target.value)}
-                              onBlur={() => commitEdit(cell)}
-                              rows={2}
-                              style={{
-                                width: "100%", border: "1px solid var(--kh-peach)", borderRadius: 8,
-                                padding: "6px 8px", fontSize: 12.5, resize: "vertical", outline: "none", fontFamily: "inherit",
-                              }}
-                            />
+                            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                              <textarea
+                                autoFocus
+                                value={draft}
+                                onChange={e => setDraft(e.target.value)}
+                                rows={2}
+                                style={{
+                                  width: "100%", border: "1px solid var(--kh-peach)", borderRadius: 8,
+                                  padding: "6px 8px", fontSize: 12.5, resize: "vertical", outline: "none", fontFamily: "inherit",
+                                }}
+                              />
+                              <div style={{ fontSize: 10, color: "var(--kh-ink-400)", textTransform: "uppercase", letterSpacing: ".05em" }}>Contains</div>
+                              <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                                {TAGGABLE.map((c) => {
+                                  const on = draftTags.includes(c)
+                                  return (
+                                    <button key={c} type="button" aria-pressed={on}
+                                      onClick={() => setDraftTags(t => on ? t.filter(x => x !== c) : [...t, c])}
+                                      style={{ fontSize: 10.5, padding: "2px 7px", borderRadius: 999, cursor: "pointer",
+                                        border: `1px solid ${on ? "var(--kh-pink-d)" : "var(--kh-border)"}`,
+                                        background: on ? "var(--kh-pink-bg)" : "var(--kh-surface)", color: on ? "var(--kh-pink-d)" : "var(--kh-ink-500)" }}>
+                                      {ALLERGEN_LABELS[c]}
+                                    </button>
+                                  )
+                                })}
+                              </div>
+                              <div style={{ display: "flex", gap: 6 }}>
+                                <button type="button" onClick={() => commitEdit(cell)} disabled={!draft.trim()} style={{ fontSize: 11.5, padding: "4px 10px", border: "none", borderRadius: 7, background: draft.trim() ? "var(--kh-peach)" : "var(--kh-ink-200)", color: "#fff", cursor: draft.trim() ? "pointer" : "not-allowed" }}>Save</button>
+                                <button type="button" onClick={() => setEditingKey(null)} style={{ fontSize: 11.5, padding: "4px 10px", border: "1px solid var(--kh-border)", borderRadius: 7, background: "var(--kh-bg)", color: "var(--kh-ink-600)", cursor: "pointer" }}>Cancel</button>
+                              </div>
+                            </div>
                           ) : (
                             <div
                               onClick={() => startEdit(cell)}
@@ -243,6 +298,33 @@ export default function ClassMenusClient({ readOnly = false }: { readOnly?: bool
                             >
                               {saving === key && <Spinner size="sm" />}
                               {cell.description || (readOnly ? "—" : "Add dish…")}
+                            </div>
+                          )}
+                          {!isEditing && (cell.allergen_categories?.length > 0 || (cell.allergen_match_count ?? 0) > 0) && (
+                            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4, padding: "0 8px 6px" }}>
+                              {cell.allergen_categories.map((c) => (
+                                <span key={c} style={{ fontSize: 10, padding: "1px 6px", borderRadius: 999, background: "var(--kh-ink-50)", color: "var(--kh-ink-500)" }}>
+                                  {ALLERGEN_LABELS[c as AllergenCategory] ?? c}
+                                </span>
+                              ))}
+                              {(cell.allergen_match_count ?? 0) > 0 && (
+                                <button type="button" className="no-print" onClick={() => showAffected(cell)}
+                                  title={canSeeNames ? "Show affected children" : "Children in this class are allergic to an ingredient"}
+                                  style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10.5, fontWeight: 600, padding: "1px 7px", borderRadius: 999, border: "none", cursor: "pointer", background: "#FDE2E2", color: "#B42318" }}>
+                                  <AlertTriangle size={10} /> {cell.allergen_match_count} {cell.allergen_match_count === 1 ? "child" : "children"}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                          {affected?.key === key && (
+                            <div className="no-print" style={{ margin: "0 8px 6px", padding: "7px 9px", borderRadius: 8, background: "#FDF3F3", border: "1px solid #F5C2C2", fontSize: 11.5, color: "var(--kh-ink-700)" }}>
+                              {affected.loading ? <Spinner size="sm" /> : affected.error ? affected.error : affected.names ? (
+                                affected.names.length === 0 ? "No children affected." : affected.names.map((n) => (
+                                  <div key={n.kid_id}><strong>{n.name}</strong> — {n.allergens.map((a) => ALLERGEN_LABELS[a as AllergenCategory] ?? a).join(", ")}</div>
+                                ))
+                              ) : (
+                                <>{cell.allergen_match_count} {cell.allergen_match_count === 1 ? "child is" : "children are"} allergic to an ingredient. Names are only shown to staff with health access.</>
+                              )}
                             </div>
                           )}
                         </td>

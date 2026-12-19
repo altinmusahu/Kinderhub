@@ -12,6 +12,10 @@ export type KidAttendance = {
   check_out_to: string | null
   back_up_check_out_to: string | null
   pickup_note: string | null
+  // Who collected the child (guardian = parents.id, authorised_pickup = kid_authorised_pickups.id).
+  picked_up_by_type: "guardian" | "authorised_pickup" | null
+  picked_up_by_id: string | null
+  picked_up_by_name: string | null
   status: AttendanceStatus | null
   absent_reason: string | null
   tenant_id: string
@@ -34,6 +38,7 @@ export type UpsertKidAttendanceDto = {
   performed_by: string
   check_out_to?: string | null
   back_up_check_out_to?: string | null
+  picked_up_by?: { type: "guardian" | "authorised_pickup"; id: string; name: string } | null
   pickup_note?: string | null
   absent_reason?: string | null
 }

@@ -105,8 +105,8 @@ export default function AddStaffModal({ triggerLabel = "+ Add staff" }: { trigge
               <MField label="Date of birth">
                 <MDateInput value={form.date_of_birth} onChange={v => set("date_of_birth", v)} required />
               </MField>
-              <MField label="Personal / ID number" optional colSpan={2}>
-                <MInput value={form.personal_number} onChange={e => set("personal_number", e.target.value)} placeholder="National ID or SSN" />
+              <MField label="AHV/AVS number" optional colSpan={2} hint="Only visible to people with full staff access (payroll).">
+                <MInput value={form.personal_number} onChange={e => set("personal_number", e.target.value)} placeholder="756.XXXX.XXXX.XX" />
               </MField>
             </MGrid>
           </MSection>

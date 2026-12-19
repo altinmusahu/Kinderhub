@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { formatAgeRange } from "@/lib/age-range"
 import { CalendarDays } from "lucide-react"
 import AddClassModal from "@/components/ui/AddClassModal"
 import { ClassesService } from "@/app/api/modules/classes/classes.service"
@@ -64,7 +65,7 @@ function ClassCard({ cls, color }: { cls: ClassWithRelations; color: string }) {
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span style={{ width: 10, height: 10, borderRadius: "50%", background: color, display: "inline-block", flexShrink: 0 }} />
           <span style={{ fontSize: 17, fontWeight: 700, color: "var(--kh-ink-900)" }}>{cls.name}</span>
-          <span style={{ fontSize: 12, color: "var(--kh-ink-400)" }}>{cls.average_year}</span>
+          <span style={{ fontSize: 12, color: "var(--kh-ink-400)" }}>{formatAgeRange(cls, "")}</span>
         </div>
         {isFull && (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 500, color: "#B07A1A", background: "#FEF3E2", borderRadius: 99, padding: "2px 8px" }}>
@@ -137,7 +138,7 @@ export default async function ClassesPage() {
 
   let classes: ClassWithRelations[] = []
   try {
-    classes = await ClassesService.getAll()
+    classes = await ClassesService.getAll(session.tenant_id)
   } catch {
     // renders empty state below
   }

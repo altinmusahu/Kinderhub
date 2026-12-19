@@ -6,6 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { matchTab } from "@/lib/tabs"
 import type { ClassWithRelations } from "@/app/api/modules/classes/classes.types"
 import type { Kids } from "@/app/api/modules/kids/kids.types"
+import { Avatar } from "./Avatar"
+import { AllergyCard, type HealthState } from "./AllergyCard"
 import type { WaitlistEntry } from "@/app/api/modules/waitlist/waitlist.types"
 import AddChildButton from "./AddChildButton"
 import WaitlistTable from "./WaitlistTable"
@@ -15,11 +17,12 @@ import ProgressTab from "./ProgressTab"
 import HubTab from "./HubTab"
 import IncidentsTab from "./IncidentsTab"
 import AttendanceTab from "./AttendanceTab"
-import { Heart, MapPin, Clock, User, Pencil, X, Check, ChevronLeft, ChevronRight } from "lucide-react"
+import { MapPin, Clock, User, Pencil, X, Check, ChevronLeft, ChevronRight } from "lucide-react"
 import { Spinner } from "@/components/ui/Spinner"
 import { KhTooltip } from "@/components/ui/KhTooltip"
 import { DocumentsTab } from "./DocumentsTab"
-import { formatAge, formatDate, initialsFromName } from "@/components/ui/helper"
+import { formatAge, formatDate } from "@/components/ui/helper"
+import { ageFit, ageInMonthsAt, enrollmentReferenceDate, formatAgeRange, isOutOfRange } from "@/lib/age-range"
 
 // ── Types for schedule JSON ────────────────────────────────────
 type DaySchedule = { opens: string; closes: string }
@@ -30,26 +33,24 @@ const DEFAULT_TIME = { opens: "08:00", closes: "17:30" }
 
 // ── Helpers ───────────────────────────────────────────────────
 
-function Avatar({ name, size = 28 }: { name: string; size?: number }) {
-  return (
-    <span style={{
-      display: "inline-flex", alignItems: "center", justifyContent: "center",
-      width: size, height: size, borderRadius: Math.round(size * 0.3),
-      background: "var(--kh-peach-bg)", color: "var(--kh-peach-d)",
-      fontSize: size * 0.38, fontWeight: 700, flexShrink: 0,
-    }}>
-      {initialsFromName(name)}
-    </span>
-  )
-}
-
 const TABS = ["Roster", "Schedule", "Attendance", "Incidents", "Curriculum", "Checklist", "Progress", "Hub", "Documents"] as const
 type Tab = typeof TABS[number]
 
 // ── Tab content components ─────────────────────────────────────
 
-function RosterTab({ cls, roster, classId }: { cls: ClassWithRelations; roster: Kids[]; classId: string }) {
+function RosterTab({ cls, roster, classId, canEditClass, overriddenKidIds }: {
+  cls: ClassWithRelations; roster: Kids[]; classId: string; canEditClass: boolean; overriddenKidIds: string[]
+}) {
   const router = useRouter()
+  // Children already in the class whose age is outside its range (e.g. enrolled before the
+  // range was enforced). Ones enrolled through an explicit override get a neutral pill instead.
+  const refDate = enrollmentReferenceDate(cls.starts_at)
+  const ageFlag = (k: Kids): "out" | "override" | null => {
+    const fit = ageFit(ageInMonthsAt(k.date_of_birth, refDate), cls)
+    if (!isOutOfRange(fit)) return null
+    return overriddenKidIds.includes(k.id) ? "override" : "out"
+  }
+  const outCount = roster.filter((k) => ageFlag(k) === "out").length
 
   return (
     <div className="kh-card" style={{ overflow: "hidden" }}>
@@ -58,8 +59,23 @@ function RosterTab({ cls, roster, classId }: { cls: ClassWithRelations; roster: 
         <span style={{ marginLeft: 8, fontSize: 11, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)" }}>
           {roster.length} {roster.length === 1 ? "child" : "children"} · capacity {cls.capacity}
         </span>
-        <AddChildButton classId={classId} />
+        {canEditClass && (
+          <AddChildButton
+            classId={classId}
+            canOverrideAge={canEditClass}
+            cls={{
+              name: cls.name, capacity: cls.capacity, enrolled: roster.length,
+              min_age_months: cls.min_age_months, max_age_months: cls.max_age_months, starts_at: cls.starts_at,
+            }}
+          />
+        )}
       </div>
+
+      {outCount > 0 && (
+        <div role="status" style={{ margin: "10px 14px 0", padding: "8px 12px", borderRadius: 8, background: "#FDF6E3", border: "1px solid #F7CC7A", fontSize: 12, color: "#8A6200" }}>
+          ⚠ {outCount} {outCount === 1 ? "child is" : "children are"} outside this class&apos;s age range ({formatAgeRange(cls)}). Review and move them to a suitable class.
+        </div>
+      )}
 
       {roster.length === 0 ? (
         <div style={{ padding: "32px 16px", textAlign: "center", fontSize: 13, color: "var(--kh-ink-400)" }}>
@@ -82,16 +98,27 @@ function RosterTab({ cls, roster, classId }: { cls: ClassWithRelations; roster: 
           <tbody>
             {roster.map((r) => {
               const familyHref = r.family_id ? `/dashboard/families/${r.family_id}` : null
+              const kidHref = `/dashboard/kids/${r.id}`
               return (
               <tr
                 key={r.id}
-                onClick={familyHref ? () => router.push(familyHref) : undefined}
-                style={{ cursor: familyHref ? "pointer" : "default" }}
+                onClick={() => router.push(kidHref)}
+                style={{ cursor: "pointer" }}
               >
                 <td style={{ padding: "11px 14px", borderBottom: "1px solid var(--kh-ink-50)", verticalAlign: "middle" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                     <Avatar name={`${r.firstname} ${r.lastname}`} size={28} />
-                    <span style={{ fontWeight: 600, color: "var(--kh-ink-900)" }}>{r.firstname} {r.lastname}</span>
+                    <Link href={kidHref} onClick={(e) => e.stopPropagation()} style={{ fontWeight: 600, color: "var(--kh-ink-900)", textDecoration: "none" }}>{r.firstname} {r.lastname}</Link>
+                    {ageFlag(r) === "out" && (
+                      <span title={`Outside the class age range (${formatAgeRange(cls)}) on ${formatDate(refDate)}`} style={{ fontSize: 10.5, fontWeight: 600, padding: "2px 8px", borderRadius: 99, background: "#FDF6E3", color: "#B07A1A", whiteSpace: "nowrap" }}>
+                        ⚠ Outside age range
+                      </span>
+                    )}
+                    {ageFlag(r) === "override" && (
+                      <span title="Enrolled with an age-range override" style={{ fontSize: 10.5, fontWeight: 600, padding: "2px 8px", borderRadius: 99, background: "var(--kh-ink-50)", color: "var(--kh-ink-500)", whiteSpace: "nowrap" }}>
+                        Age override
+                      </span>
+                    )}
                   </div>
                 </td>
                 <td style={{ padding: "11px 14px", borderBottom: "1px solid var(--kh-ink-50)", color: "var(--kh-ink-600)", verticalAlign: "middle" }}>
@@ -121,53 +148,6 @@ function RosterTab({ cls, roster, classId }: { cls: ClassWithRelations; roster: 
             })}
           </tbody>
         </table>
-      )}
-    </div>
-  )
-}
-
-function AllergyCard({ roster }: { roster: Kids[] }) {
-  const flagged = roster.filter(k => k.allergy?.trim() || k.special?.trim())
-
-  return (
-    <div className="kh-card" style={{ borderColor: "var(--kh-pink-l)", overflow: "hidden" }}>
-      <div style={{ padding: "14px 16px 10px", borderBottom: "1px solid var(--kh-ink-100)", display: "flex", alignItems: "center", gap: 8 }}>
-        <Heart size={14} style={{ color: "var(--kh-pink)" }} />
-        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--kh-ink-800)" }}>Allergy &amp; medical</span>
-        {flagged.length > 0 && (
-          <span style={{ marginLeft: "auto", fontSize: 11, fontFamily: "var(--kh-font-mono)", color: "var(--kh-pink-d)", background: "var(--kh-pink-bg)", padding: "2px 8px", borderRadius: 999 }}>
-            {flagged.length} {flagged.length === 1 ? "child" : "children"}
-          </span>
-        )}
-      </div>
-
-      {flagged.length === 0 ? (
-        <div style={{ padding: "12px 16px 14px", fontSize: 12.5, color: "var(--kh-ink-400)" }}>
-          No allergies or medical notes recorded for this class.
-        </div>
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          {flagged.map(k => (
-            <div key={k.id} style={{ display: "flex", gap: 10, padding: "11px 16px", borderBottom: "1px solid var(--kh-ink-50)" }}>
-              <Avatar name={`${k.firstname} ${k.lastname}`} size={26} />
-              <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-                <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--kh-ink-900)" }}>{k.firstname} {k.lastname}</span>
-                {k.allergy?.trim() && (
-                  <div style={{ fontSize: 12, color: "var(--kh-ink-700)", lineHeight: 1.4 }}>
-                    <span style={{ fontSize: 10.5, fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em", color: "var(--kh-pink-d)", marginRight: 6 }}>Allergy</span>
-                    {k.allergy}
-                  </div>
-                )}
-                {k.special?.trim() && (
-                  <div style={{ fontSize: 12, color: "var(--kh-ink-700)", lineHeight: 1.4 }}>
-                    <span style={{ fontSize: 10.5, fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em", color: "var(--kh-ink-500)", marginRight: 6 }}>Special</span>
-                    {k.special}
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
       )}
     </div>
   )
@@ -618,6 +598,9 @@ export default function ClassTabs({
   canViewHub,
   canEditHub,
   canDeleteHub,
+  canEditClass,
+  overriddenKidIds,
+  health,
 }: {
   cls: ClassWithRelations
   roster: Kids[]
@@ -632,6 +615,9 @@ export default function ClassTabs({
   canViewHub: boolean
   canEditHub: boolean
   canDeleteHub: boolean
+  canEditClass: boolean
+  overriddenKidIds: string[]
+  health: HealthState
 }) {
   const visibleTabs = TABS.filter((tab) => {
     if (tab === "Incidents") return canViewIncidents
@@ -657,7 +643,7 @@ export default function ClassTabs({
             { label: "Enrolled",    value: roster.length,                            sub: `of ${cls.capacity} capacity`, tip: undefined },
             { label: "Spots open",  value: Math.max(0, cls.capacity - roster.length), sub: "available now", tip: undefined },
             { label: "Waitlist",    value: waitlist.length,                           sub: "waiting", tip: undefined },
-            { label: "Age group",   value: cls.average_year ?? "—",                  sub: "target age range", tip: "The age range this class is intended for, e.g. \"2–3 yr\" — set manually, not calculated from enrolled children." },
+            { label: "Age group",   value: formatAgeRange(cls),                       sub: "target age range", tip: "The age range this class admits, e.g. \"3–5 yr\" (3rd birthday until the day before the 6th). Checked when a child is added." },
           ].map((k, i) => (
             <div key={i} className="kh-card" style={{ padding: "13px 16px" }}>
               <div style={{ fontSize: 10.5, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em", display: "flex", alignItems: "center" }}>
@@ -673,11 +659,11 @@ export default function ClassTabs({
         {/* Active tab content */}
         {effectiveActive === "Roster" && (
           <div className="kh-roster-row">
-            <RosterTab cls={cls} roster={roster} classId={classId} />
+            <RosterTab cls={cls} roster={roster} classId={classId} canEditClass={canEditClass} overriddenKidIds={overriddenKidIds} />
             <WaitlistTable classId={classId} initial={waitlist} />
 
             {/* Allergy card — shown on Roster tab only */}
-            <AllergyCard roster={roster} />
+            <AllergyCard health={health} classId={classId} />
           </div>
         )}
 

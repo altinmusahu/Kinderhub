@@ -23,6 +23,7 @@ export const ClassMenusRepository = {
       date: row.date,
       meal_type: row.meal_type,
       description: row.description,
+      allergen_categories: row.allergen_categories ?? [],
       created_by: row.created_by,
       created_at: row.created_at,
       created_by_name: row.users ? `${row.users.name} ${row.users.lastname}` : null,
@@ -52,11 +53,12 @@ export const ClassMenusRepository = {
     return data
   },
 
-  async update(id: string, description: string, createdBy: string): Promise<ClassMenu> {
+  async update(id: string, tenantId: string, description: string, allergenCategories: string[], createdBy: string): Promise<ClassMenu> {
     const { data, error } = await supabaseAdmin
       .from("class_menus")
-      .update({ description, created_by: createdBy })
+      .update({ description, allergen_categories: allergenCategories, created_by: createdBy })
       .eq("id", id)
+      .eq("tenant_id", tenantId)
       .select()
       .single()
     if (error) throw new Error(error.message)

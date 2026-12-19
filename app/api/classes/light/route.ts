@@ -4,8 +4,8 @@ import { ClassesService } from "@/app/api/modules/classes/classes.service"
 
 export async function GET() {
   try {
-    await getTenant()
-    const classes = await ClassesService.getAllLight()
+    const { tenant_id } = await getTenant()
+    const classes = await ClassesService.getAllLight(tenant_id)
     return NextResponse.json(classes)
   } catch (e) {
     const status = e instanceof Error && e.message === "Unauthorized" ? 401 : 500

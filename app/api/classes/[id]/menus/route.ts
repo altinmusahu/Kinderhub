@@ -5,6 +5,8 @@ import { logActivity } from "@/lib/log-activity"
 import { ClassMenusService } from "@/app/api/modules/class_menus/class_menus.service"
 import { upsertClassMenuCellSchema } from "@/app/api/modules/class_menus/class_menus.validation"
 import { can } from "@/lib/permissions/can"
+import { classHealthAccess } from "@/lib/permissions/kid-access"
+import { KidHealthService } from "@/app/api/modules/kid_health/kid_health.service"
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -28,7 +30,12 @@ export async function GET(req: NextRequest, { params }: Params) {
     const weekStart = mondayOf(weekParam ?? new Date().toISOString().split("T")[0])
 
     const cells = await ClassMenusService.getWeek(session.tenant_id, id, weekStart)
-    return NextResponse.json({ weekStart, cells })
+    // Counts only (no names): visible to anyone who can see the menu.
+    const counts = await KidHealthService.countMenuMatches(session.tenant_id, id,
+      cells.map((c) => ({ key: `${c.date}_${c.meal_type}`, categories: c.allergen_categories })))
+    const withCounts = cells.map((c) => ({ ...c, allergen_match_count: counts[`${c.date}_${c.meal_type}`] ?? 0 }))
+    const canSeeNames = (await classHealthAccess(session, id)).view
+    return NextResponse.json({ weekStart, cells: withCounts, can_see_affected_names: canSeeNames })
   } catch (e) {
     const status = e instanceof Error && e.message === "Unauthorized" ? 401 : 500
     return NextResponse.json({ error: e instanceof Error ? e.message : "Error" }, { status })
@@ -46,7 +53,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const body = upsertClassMenuCellSchema.parse(await req.json())
 
     const cell = await ClassMenusService.saveCell(
-      session.tenant_id, id, session.sub, body.date, body.meal_type, body.description
+      session.tenant_id, id, session.sub, body.date, body.meal_type, body.description, body.allergen_categories
     )
     logActivity(session, "updated", "Class menu")
     return NextResponse.json(cell)

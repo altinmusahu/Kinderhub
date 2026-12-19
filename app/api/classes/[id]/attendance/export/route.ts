@@ -51,7 +51,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     const [{ rows }, cls] = await Promise.all([
       KidAttendanceService.getFilteredForClass(session.tenant_id, id, filters),
-      ClassesService.getById(id),
+      ClassesService.getById(id, session.tenant_id),
     ])
 
     const buffer = await exportToExcelBuffer(rows, ATTENDANCE_COLUMNS, {

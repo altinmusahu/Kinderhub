@@ -20,6 +20,9 @@ export type User = {
 
 export type UserById = {
   user: Omit<User, "password_hash">
+  // The permissions role actually in effect: null when users.role_id is empty or points at a
+  // role outside the user's tenant (can() then resolves every resource to "none").
+  permission_role: { id: string; name: string; color: string | null } | null
   position_name: string | null
   tenant_name: string | null
   department_name: string | null
@@ -45,6 +48,7 @@ export type UserWithWorkTrackingAndDepartment = {
   profile_picture_url: string | null
   salary: number | null
   salary_symbol: string | null
+  salary_pay_period: string | null
 }
 
 export type CreateUserDto = Omit<User, "id" | "role">

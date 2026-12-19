@@ -23,8 +23,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       .then(({ count }) => count ?? 0),
     supabaseAdmin.from("users").select("id", { count: "exact", head: true }).eq("tenant_id", session.tenant_id)
       .then(({ count }) => count ?? 0),
-    // classes aren't tenant-scoped in the schema yet (matches ClassesRepository.findAll elsewhere)
-    supabaseAdmin.from("classes").select("id", { count: "exact", head: true })
+    supabaseAdmin.from("classes").select("id", { count: "exact", head: true }).eq("tenant_id", session.tenant_id)
       .then(({ count }) => count ?? 0),
   ])
 

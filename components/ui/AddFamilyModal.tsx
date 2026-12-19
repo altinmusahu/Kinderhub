@@ -4,7 +4,10 @@ import { useState, useTransition, useEffect, useRef } from "react"
 import type { ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { Modal, MField, MInput, MDateInput, MSelect, MSegmented, MGrid, MBtn } from "./Modal"
-import { formatAgeLong, formatFileSize, initials } from "./helper"
+import { formatAgeLong, formatDate, formatFileSize, initials } from "./helper"
+import { ageFit, ageInMonthsAt, enrollmentReferenceDate, formatAgeRange, isOutOfRange, type AgeFit } from "@/lib/age-range"
+import { AHV_HELPER_TEXT, isAhvNumber } from "@/lib/identifiers"
+import { kidDateOfBirthSchema, kidDateOfBirthWarnings } from "@/app/api/modules/kids/kids.validation"
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type Guardian = {
@@ -17,10 +20,25 @@ type Guardian = {
 type Kid = {
   uid: number
   firstname: string; lastname: string; date_of_birth: string; gender: string; personal_number: string
-  allergies: string[]; allergyDraft: string; special: string
+
   class_id: string; waitlist: boolean
+  override_age: boolean; override_reason: string
 }
-type ClassOption = { id: string; name: string; average_year: string; capacity: number; enrolled: number; lead_name: string | null; location_name: string | null }
+type ClassOption = {
+  id: string; name: string; capacity: number; enrolled: number
+  min_age_months: number | null; max_age_months: number | null; starts_at: string | null
+  can_enroll: boolean; lead_name?: string | null; location_name?: string | null
+}
+
+// Age fit of a child for a class, at the date the class checks (class start if in the future, else today).
+function classAgeFit(dob: string, cls: ClassOption): { fit: AgeFit; refDate: string; ageMonths: number | null } {
+  const refDate = enrollmentReferenceDate(cls.starts_at)
+  const ageMonths = /^\d{4}-\d{2}-\d{2}$/.test(dob) ? ageInMonthsAt(dob, refDate) : null
+  return { fit: ageFit(ageMonths, cls), refDate, ageMonths }
+}
+function needsAgeOverride(fit: AgeFit) {
+  return isOutOfRange(fit) || fit === "unknown_age"
+}
 
 // "Family situation" isn't stored: it alone decides whether custody applies. Custody input is
 // kept while the user flips between situations, but only saved under a custody situation.
@@ -39,7 +57,8 @@ const emptyGuardian = (): Guardian => ({
 const emptyKid = (): Kid => ({
   uid: nextUid(),
   firstname: "", lastname: "", date_of_birth: "", gender: "", personal_number: "",
-  allergies: [], allergyDraft: "", special: "", class_id: "", waitlist: false,
+  class_id: "", waitlist: false,
+  override_age: false, override_reason: "",
 })
 const emptyFamily = () => ({ name: "", status: "Active", plan: "Full-time", situation: "Together" })
 
@@ -138,44 +157,6 @@ function AddRowButton({ onClick, children }: { onClick: () => void; children: Re
   )
 }
 
-/** Allergy tags: Enter or comma adds a tag, Backspace on an empty input removes the last one. */
-function TagInput({ tags, draft, onDraft, onTags, placeholder }: {
-  tags: string[]; draft: string; onDraft: (v: string) => void; onTags: (t: string[]) => void; placeholder: string
-}) {
-  function add(values: string[]) {
-    const next = [...tags]
-    for (const raw of values) {
-      const v = raw.trim()
-      if (v && !next.some(t => t.toLowerCase() === v.toLowerCase())) next.push(v)
-    }
-    if (next.length !== tags.length) onTags(next)
-    onDraft("")
-  }
-  const commit = () => add([draft])
-  return (
-    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, padding: "6px 9px", border: "1px solid var(--kh-border)", borderRadius: 9, background: "var(--kh-bg)", minHeight: 36 }}>
-      {tags.map(t => (
-        <span key={t} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11.5, fontWeight: 500, padding: "2px 4px 2px 8px", borderRadius: 6, background: "#FBEAEC", color: "#B04A5A", border: "1px solid #F1C6CD" }}>
-          {t}
-          <button type="button" aria-label={`Remove ${t}`} onClick={() => onTags(tags.filter(x => x !== t))}
-            style={{ border: "none", background: "none", color: "inherit", cursor: "pointer", fontSize: 11, padding: "0 3px", lineHeight: 1 }}>✕</button>
-        </span>
-      ))}
-      <input
-        value={draft}
-        onChange={e => e.target.value.includes(",") ? add(e.target.value.split(",")) : onDraft(e.target.value)}
-        onKeyDown={e => {
-          if (e.key === "Enter") { e.preventDefault(); commit() }
-          else if (e.key === "Backspace" && !draft && tags.length) onTags(tags.slice(0, -1))
-        }}
-        onBlur={commit}
-        placeholder={tags.length ? "Add another…" : placeholder}
-        style={{ flex: 1, minWidth: 120, border: "none", outline: "none", background: "transparent", font: "inherit", fontSize: 12.5, color: "var(--kh-ink-900)" }}
-      />
-    </div>
-  )
-}
-
 // ── Main component ─────────────────────────────────────────────────────────
 export default function AddFamilyModal({ triggerLabel = "+ Add family" }: { triggerLabel?: string }) {
   const router = useRouter()
@@ -223,7 +204,7 @@ export default function AddFamilyModal({ triggerLabel = "+ Add family" }: { trig
   function pickClass(uid: number, classId: string) {
     const cls = classes.find(c => c.id === classId)
     const isFull = cls ? cls.enrolled >= cls.capacity : false
-    setKids(ks => ks.map(k => k.uid === uid ? { ...k, class_id: classId, waitlist: isFull } : k))
+    setKids(ks => ks.map(k => k.uid === uid ? { ...k, class_id: classId, waitlist: isFull, override_age: false, override_reason: "" } : k))
   }
 
   // ── Custody: the arrangement dropdown and the guardians' Custody chips are two views of the same flags ──
@@ -251,11 +232,26 @@ export default function AddFamilyModal({ triggerLabel = "+ Add family" }: { trig
     if (namedGuardians.length === 0) return "Add at least one parent or guardian."
     if (namedKids.length === 0) return "Add at least one child."
     for (const g of namedGuardians) {
-      if (!g.lastname.trim() || !g.phone_number.trim() || !g.date_of_birth || !g.personal_number.trim())
-        return `Fill in the required fields for ${g.firstname}: last name, phone, date of birth and personal number.`
+      if (!g.lastname.trim() || !g.phone_number.trim() || !g.date_of_birth)
+        return `Fill in the required fields for ${g.firstname}: last name, phone and date of birth.`
+      if (isAhvNumber(g.personal_number))
+        return `Remove the AHV/AVS number from ${g.firstname}'s external reference — it can't be stored for parents.`
+      if (g.personal_number.trim().length > 50)
+        return `${g.firstname}'s external reference must be 50 characters or fewer.`
     }
     for (const k of namedKids) {
       if (!k.lastname.trim() || !k.date_of_birth) return `Fill in the last name and date of birth for ${k.firstname}.`
+      const dob = kidDateOfBirthSchema.safeParse(k.date_of_birth)
+      if (!dob.success) return `${k.firstname}: ${dob.error.issues[0]?.message ?? "invalid date of birth"}.`
+      const cls = classes.find(c => c.id === k.class_id)
+      if (cls && !k.waitlist) {
+        if (!cls.can_enroll) return `You can't enroll children in ${cls.name}. Put ${k.firstname} on its waitlist or pick another class.`
+        if (cls.enrolled >= cls.capacity) return `${cls.name} is full. Put ${k.firstname} on its waitlist instead.`
+        if (needsAgeOverride(classAgeFit(k.date_of_birth, cls).fit)) {
+          if (!k.override_age) return `${k.firstname} is outside the age range of ${cls.name}. Choose another class, or tick "Override age range" and give a reason.`
+          if (k.override_reason.trim().length < 5) return `Give a reason (at least 5 characters) for overriding the age range for ${k.firstname}.`
+        }
+      }
     }
     if (activeCustodyFile && !namedGuardians.some(hasCustody))
       return "Choose who has custody before attaching the custody document."
@@ -285,7 +281,7 @@ export default function AddFamilyModal({ triggerLabel = "+ Add family" }: { trig
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             family_id: fam.id, firstname: g.firstname.trim(), lastname: g.lastname.trim(),
-            phone_number: g.phone_number, personal_number: g.personal_number,
+            phone_number: g.phone_number, personal_number: g.personal_number.trim() || null,
             date_of_birth: g.date_of_birth, address: g.address,
             pick_up: g.pick_up, is_active: true,
             email: g.email || null, work_phone_number: g.work_phone_number || null,
@@ -320,9 +316,6 @@ export default function AddFamilyModal({ triggerLabel = "+ Add family" }: { trig
 
       // 4. Children, then enroll each one or add them to a waitlist
       for (const k of namedKids) {
-        const pending = k.allergyDraft.trim()
-        const allergies = pending && !k.allergies.includes(pending) ? [...k.allergies, pending] : k.allergies
-
         const kidRes = await fetch("/api/kids", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -330,8 +323,6 @@ export default function AddFamilyModal({ triggerLabel = "+ Add family" }: { trig
             family_id: fam.id, firstname: k.firstname.trim(), lastname: k.lastname.trim(),
             date_of_birth: k.date_of_birth, gender: k.gender || "Other",
             personal_number: k.personal_number || null,
-            allergy: allergies.join(", ") || null,
-            special: k.special.trim() || null,
           }),
         })
         if (!kidRes.ok) { setError(`Family created, but adding ${k.firstname} failed. Finish from the family page.`); return }
@@ -346,8 +337,21 @@ export default function AddFamilyModal({ triggerLabel = "+ Add family" }: { trig
           })
           if (!wRes.ok) { setError(`Failed to add ${k.firstname} to the waitlist.`); return }
         } else {
-          const eRes = await fetch(`/api/kids/${k.class_id}/kids/${createdKid.id}`, { method: "PUT" })
-          if (!eRes.ok) { setError(`Failed to enroll ${k.firstname}.`); return }
+          const eRes = await fetch(`/api/kids/${k.class_id}/kids/${createdKid.id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(k.override_age
+              ? { override_age_range: true, override_reason: k.override_reason.trim() }
+              : {}),
+          })
+          if (!eRes.ok) {
+            const j = await eRes.json().catch(() => ({}))
+            const why = j.code === "CLASS_FULL"
+              ? "the class filled up in the meantime — add them to its waitlist from the class page"
+              : (j.error ?? "please try again from the class page")
+            setError(`Family created, but ${k.firstname} wasn't enrolled: ${why}.`)
+            return
+          }
         }
       }
 
@@ -502,7 +506,7 @@ export default function AddFamilyModal({ triggerLabel = "+ Add family" }: { trig
                     <MField label="Last name" required><MInput value={g.lastname} onChange={e => setG(g.uid, "lastname", e.target.value)} /></MField>
                     <MField label="Date of birth" required><MDateInput value={g.date_of_birth} onChange={v => setG(g.uid, "date_of_birth", v)} /></MField>
                     <MField label="Phone" required><MInput value={g.phone_number} onChange={e => setG(g.uid, "phone_number", e.target.value)} placeholder="(415) 555-0000" /></MField>
-                    <MField label="Personal no." required><MInput value={g.personal_number} onChange={e => setG(g.uid, "personal_number", e.target.value)} placeholder="ID number" /></MField>
+                    <MField label="External reference" optional hint={AHV_HELPER_TEXT}><MInput value={g.personal_number} maxLength={50} onChange={e => setG(g.uid, "personal_number", e.target.value)} /></MField>
                     <MField label="Work phone"><MInput value={g.work_phone_number} onChange={e => setG(g.uid, "work_phone_number", e.target.value)} /></MField>
                     <MField label="Email"><MInput type="email" value={g.email} onChange={e => setG(g.uid, "email", e.target.value)} placeholder="name@example.com" /></MField>
                     <MField label="Address" colSpan={2}><MInput value={g.address} onChange={e => setG(g.uid, "address", e.target.value)} placeholder="Street, city" /></MField>
@@ -547,7 +551,7 @@ export default function AddFamilyModal({ triggerLabel = "+ Add family" }: { trig
                             const spots = c.capacity - c.enrolled
                             return (
                               <option key={c.id} value={c.id}>
-                                {c.name}{c.average_year ? ` · ${c.average_year}` : ""}{spots <= 0 ? " · FULL" : ` · ${spots} spot${spots !== 1 ? "s" : ""}`}
+                                {c.name}{c.min_age_months != null ? ` · ${formatAgeRange(c)}` : ""}{spots <= 0 ? " · FULL" : ` · ${spots} spot${spots !== 1 ? "s" : ""}`}
                               </option>
                             )
                           })}
@@ -574,25 +578,39 @@ export default function AddFamilyModal({ triggerLabel = "+ Add family" }: { trig
                       </div>
                     )}
 
-                    <div style={{ marginTop: 11, display: "flex", flexDirection: "column", gap: 7 }}>
-                      <div style={{ display: "flex", alignItems: "center", fontSize: 12, fontWeight: 500, color: "var(--kh-ink-700)" }}>
-                        ⚠&nbsp; Allergies & special needs
-                        <span style={{ marginLeft: "auto", fontSize: 11, fontWeight: 400, color: "var(--kh-ink-400)" }}>Press Enter to add</span>
-                      </div>
-                      <TagInput
-                        tags={k.allergies}
-                        draft={k.allergyDraft}
-                        onDraft={v => setK(k.uid, "allergyDraft", v)}
-                        onTags={t => setK(k.uid, "allergies", t)}
-                        placeholder="Add allergy, e.g. Peanuts"
-                      />
-                      <textarea
-                        value={k.special}
-                        onChange={e => setK(k.uid, "special", e.target.value)}
-                        placeholder="What should staff know? Medication, special needs, routines, triggers…"
-                        rows={2}
-                        style={{ padding: "8px 11px", border: "1px solid var(--kh-border)", borderRadius: 9, background: "var(--kh-bg)", fontSize: 12.5, color: "var(--kh-ink-900)", fontFamily: "inherit", resize: "vertical", outline: "none" }}
-                      />
+                    {kidDateOfBirthWarnings(k.date_of_birth).map(w => (
+                      <div key={w} role="status" style={{ marginTop: 6, fontSize: 11.5, color: "#B07A1A" }}>⚠ {w}</div>
+                    ))}
+
+                    {cls && !k.waitlist && (() => {
+                      const { fit, refDate } = classAgeFit(k.date_of_birth, cls)
+                      if (!needsAgeOverride(fit) || !k.date_of_birth) return null
+                      return (
+                        <div style={{ marginTop: 8, padding: "9px 11px", borderRadius: 9, background: "#FDF6E3", border: "1px solid #F7CC7A", fontSize: 12, color: "#8A6200", display: "flex", flexDirection: "column", gap: 7 }}>
+                          <span>
+                            ⚠ {k.firstname || "This child"} is {fit === "too_young" ? "younger" : "older"} than {cls.name}&apos;s age range ({formatAgeRange(cls)}) on {formatDate(refDate)}.
+                          </span>
+                          {cls.can_enroll ? (
+                            <>
+                              <label style={{ display: "flex", alignItems: "center", gap: 7, cursor: "pointer", fontWeight: 500 }}>
+                                <input type="checkbox" checked={k.override_age} onChange={e => setK(k.uid, "override_age", e.target.checked)} />
+                                Override age range
+                              </label>
+                              {k.override_age && (
+                                <MField label="Reason" required hint="Stored with the enrollment for audit.">
+                                  <MInput value={k.override_reason} maxLength={500} onChange={e => setK(k.uid, "override_reason", e.target.value)} placeholder="Why this child should join this class" />
+                                </MField>
+                              )}
+                            </>
+                          ) : (
+                            <span>Pick another class or use the waitlist — overriding needs edit access to this class.</span>
+                          )}
+                        </div>
+                      )
+                    })()}
+
+                    <div style={{ marginTop: 10, fontSize: 11.5, color: "var(--kh-ink-400)" }}>
+                      Allergies, medication and medical notes go on the child&apos;s Health tab once the family is saved.
                     </div>
                   </Card>
                 )

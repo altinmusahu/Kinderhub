@@ -5,6 +5,8 @@ import { useState } from "react"
 import { X } from "lucide-react"
 import { MField, MSelect } from "@/components/ui/Modal"
 import { Spinner } from "@/components/ui/Spinner"
+import { kidDateOfBirthWarnings } from "@/app/api/modules/kids/kids.validation"
+import { AHV_HELPER_TEXT } from "@/lib/identifiers"
 
 type Props = {
   familyId: string
@@ -14,10 +16,10 @@ type Props = {
 }
 
 const FIELDS = [
-  { label: "First name",        name: "firstname",       type: "text", required: true,  placeholder: ""},
-  { label: "Last name",         name: "lastname",        type: "text", required: true,  placeholder: ""},
-  { label: "Date of birth",     name: "date_of_birth",   type: "date", required: true, placeholder: ""},
-  { label: "Personal No. / ID", name: "personal_number", type: "text", required: false, placeholder: ""},
+  { label: "First name",         name: "firstname",       type: "text", required: true,  placeholder: "", hint: "" },
+  { label: "Last name",          name: "lastname",        type: "text", required: true,  placeholder: "", hint: "" },
+  { label: "Date of birth",      name: "date_of_birth",   type: "date", required: true,  placeholder: "", hint: "" },
+  { label: "External reference", name: "personal_number", type: "text", required: false, placeholder: "Optional", hint: AHV_HELPER_TEXT },
 ] as const
 
 type FormState = {
@@ -26,22 +28,16 @@ type FormState = {
   date_of_birth: string
   personal_number: string
   gender: string
-  allergy: string
-  special: string
 }
 
-const TEXTAREAS = [
-  { label: "Allergies",                 name: "allergy", placeholder: "e.g. Peanuts, lactose, bee stings" },
-  { label: "Special needs / medical",   name: "special", placeholder: "e.g. Asthma inhaler, dietary needs, other notes" },
-] as const
 
 export default function AddKidModal({ familyId, class_id, onClose, onSuccess }: Props) {
   const [form, setForm] = useState<FormState>({
     firstname: "", lastname: "", date_of_birth: "", personal_number: "", gender: "",
-    allergy: "", special: "",
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const dobWarnings = /^\d{4}-\d{2}-\d{2}$/.test(form.date_of_birth) ? kidDateOfBirthWarnings(form.date_of_birth) : []
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const { name, value, type, checked } = e.target
@@ -56,7 +52,11 @@ export default function AddKidModal({ familyId, class_id, onClose, onSuccess }: 
       const res = await fetch("/api/kids", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, family_id: familyId, class_id: class_id }),
+        body: JSON.stringify({
+          ...form,
+          family_id: familyId,
+          class_id: class_id,
+        }),
       })
       if (!res.ok) {
         const j = await res.json().catch(() => ({}))
@@ -100,7 +100,7 @@ export default function AddKidModal({ familyId, class_id, onClose, onSuccess }: 
           <div style={{ padding: "16px 20px", overflowY: "auto", display: "flex", flexDirection: "column", gap: 12 }}>
 
             <div className="kh-field-grid">
-              {FIELDS.map(({ label, name, type, required, placeholder }) => (
+              {FIELDS.map(({ label, name, type, required, placeholder, hint }) => (
                 <div key={name} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                   <label style={{ fontSize: 11.5, fontWeight: 600, color: "var(--kh-ink-600)", textTransform: "uppercase", letterSpacing: ".05em" }}>
                     {label}{required && <span style={{ color: "var(--kh-peach)", marginLeft: 2 }}>*</span>}
@@ -121,9 +121,14 @@ export default function AddKidModal({ familyId, class_id, onClose, onSuccess }: 
                       onChange={handleChange}
                       placeholder={placeholder}
                       required={required}
+                      maxLength={name === "personal_number" ? 50 : undefined}
                       style={inputStyle}
                     />
                   )}
+                  {hint && <span style={{ fontSize: 11, color: "var(--kh-ink-400)" }}>{hint}</span>}
+                  {name === "date_of_birth" && dobWarnings.map(w => (
+                    <span key={w} role="status" style={{ fontSize: 11, color: "#B07A1A" }}>⚠ {w}</span>
+                  ))}
                 </div>
               ))}
 
@@ -142,21 +147,9 @@ export default function AddKidModal({ familyId, class_id, onClose, onSuccess }: 
               </MField>
             </div>
 
-            {TEXTAREAS.map(({ label, name, placeholder }) => (
-              <div key={name} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                <label style={{ fontSize: 11.5, fontWeight: 600, color: "var(--kh-ink-600)", textTransform: "uppercase", letterSpacing: ".05em" }}>
-                  {label}
-                </label>
-                <textarea
-                  name={name}
-                  value={form[name]}
-                  onChange={e => setForm(prev => ({ ...prev, [name]: e.target.value }))}
-                  placeholder={placeholder}
-                  rows={2}
-                  style={{ ...inputStyle, resize: "vertical", fontFamily: "inherit" }}
-                />
-              </div>
-            ))}
+            <p style={{ margin: 0, fontSize: 12, color: "var(--kh-ink-400)" }}>
+              Allergies, medication and medical notes are added on the child&apos;s Health tab after saving.
+            </p>
           </div>
 
           {error && (

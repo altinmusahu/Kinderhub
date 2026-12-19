@@ -216,7 +216,7 @@ export default async function PricingPage() {
                     </div>
 
                     <Link
-                      href={i === 2 ? "/contact" : `/subscribe?planId=${plan.id}`}
+                      href={i === 2 ? "/contact" : `/subscribe?plan_id=${plan.id}`}
                       className={`block text-center font-semibold py-3.5 rounded-full transition-all hover:scale-[1.02] active:scale-[0.98] mt-auto ${
                         highlight
                           ? "bg-[#F3EADA] text-[#D2592F] hover:bg-white"

@@ -110,12 +110,6 @@ export default function Navbar({ t, locale }: NavbarProps) {
               <circle cx="14" cy="17.5" r="1.5" fill="#F3B43C"/>
               <circle cx="19" cy="19" r="1.5" fill="#F3B43C"/>
             </svg>
-            <span
-              className="text-[22px] leading-none text-[#2A2018]"
-              style={{ fontFamily: "var(--font-instrument-serif)" }}
-            >
-              Kinderhub
-            </span>
           </Link>
 
           {/* Desktop nav */}

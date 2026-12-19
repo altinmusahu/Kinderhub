@@ -9,8 +9,8 @@ export type Documents = {
   created_at: string
 }
 
-export type CreateDocumentsDto = Omit<Documents, "id" | "created_at">
-export type UpdateDocumentsDto = Partial<CreateDocumentsDto>
+export type CreateDocumentsDto = Omit<Documents, "id" | "created_at"> & { tenant_id: string }
+export type UpdateDocumentsDto = Partial<Omit<Documents, "id" | "created_at">>
 
 export type DocumentWithSubject = {
   id: string
@@ -27,6 +27,7 @@ export type DocumentWithSubject = {
 }
 
 export type UploadDocumentInput = {
+  tenant_id: string
   file: File
   kid_id: string | null
   user_id: string | null

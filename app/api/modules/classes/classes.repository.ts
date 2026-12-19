@@ -2,16 +2,17 @@ import { supabaseAdmin } from "@/lib/supabase-admin"
 import type { Class, ClassWithRelations, CreateClassDto, UpdateClassDto } from "./classes.types"
 
 export const ClassesRepository = {
-  async findAllLight(): Promise<{ id: string; name: string }[]> {
+  async findAllLight(tenantId: string): Promise<{ id: string; name: string }[]> {
     const { data, error } = await supabaseAdmin
       .from("classes")
       .select("id, name")
+      .eq("tenant_id", tenantId)
       .order("name", { ascending: true })
     if (error) throw new Error(error.message)
     return data ?? []
   },
 
-  async findAll(): Promise<ClassWithRelations[]> {
+  async findAll(tenantId: string): Promise<ClassWithRelations[]> {
     const [{ data, error }, { data: kidRows, error: kidsError }, { data: waitlistRows, error: waitlistError }] = await Promise.all([
       supabaseAdmin
         .from("classes")
@@ -21,9 +22,10 @@ export const ClassesRepository = {
           lead:users!classes_lead_user_id_fkey ( name, lastname ),
           assistant:users!classes_assistant_user_id_fkey ( name, lastname )
         `)
+        .eq("tenant_id", tenantId)
         .order("name", { ascending: true }),
-      supabaseAdmin.from("kids").select("class_id").not("class_id", "is", null),
-      supabaseAdmin.from("waitlists").select("class_id"),
+      supabaseAdmin.from("kids").select("class_id").eq("tenant_id", tenantId).not("class_id", "is", null),
+      supabaseAdmin.from("waitlists").select("class_id").eq("tenant_id", tenantId),
     ])
 
     if (error) throw new Error(error.message)
@@ -42,7 +44,8 @@ export const ClassesRepository = {
     return (data ?? []).map((row) => ({
       id:                 row.id,
       name:               row.name,
-      average_year:       row.average_year,
+      min_age_months:     row.min_age_months ?? null,
+      max_age_months:     row.max_age_months ?? null,
       location_id:        row.location_id,
       starts_at:          row.starts_at,
       ends_at:            row.ends_at,
@@ -58,7 +61,7 @@ export const ClassesRepository = {
     }))
   },
 
-  async findById(id: string): Promise<ClassWithRelations | null> {
+  async findById(id: string, tenantId: string): Promise<ClassWithRelations | null> {
     const [{ data, error }, { count: enrolledCount, error: kidsError }, { count: waitlistCount, error: waitlistError }] = await Promise.all([
       supabaseAdmin
         .from("classes")
@@ -69,9 +72,10 @@ export const ClassesRepository = {
           assistant:users!classes_assistant_user_id_fkey ( name, lastname )
         `)
         .eq("id", id)
+        .eq("tenant_id", tenantId)
         .maybeSingle(),
-      supabaseAdmin.from("kids").select("id", { count: "exact", head: true }).eq("class_id", id),
-      supabaseAdmin.from("waitlists").select("id", { count: "exact", head: true }).eq("class_id", id),
+      supabaseAdmin.from("kids").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("class_id", id),
+      supabaseAdmin.from("waitlists").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("class_id", id),
     ])
 
     if (error) throw new Error(error.message)
@@ -82,7 +86,8 @@ export const ClassesRepository = {
     return {
       id:                 data.id,
       name:               data.name,
-      average_year:       data.average_year,
+      min_age_months:     data.min_age_months ?? null,
+      max_age_months:     data.max_age_months ?? null,
       location_id:        data.location_id,
       starts_at:          data.starts_at,
       ends_at:            data.ends_at,
@@ -108,22 +113,24 @@ export const ClassesRepository = {
     return data
   },
 
-  async update(id: string, payload: UpdateClassDto): Promise<Class> {
+  async update(id: string, tenantId: string, payload: UpdateClassDto): Promise<Class> {
     const { data, error } = await supabaseAdmin
       .from("classes")
       .update(payload)
       .eq("id", id)
+      .eq("tenant_id", tenantId)
       .select()
       .single()
     if (error) throw new Error(error.message)
     return data
   },
 
-  async delete(id: string): Promise<void> {
+  async delete(id: string, tenantId: string): Promise<void> {
     const { error } = await supabaseAdmin
       .from("classes")
       .delete()
       .eq("id", id)
+      .eq("tenant_id", tenantId)
     if (error) throw new Error(error.message)
   },
 }

@@ -7,18 +7,19 @@ export type ClassScoped = { class_id: string }
 type OwnershipCheckArg = string | DocumentSubject | ClassScoped
 type OwnershipChecker = (session: SessionPayload, arg: OwnershipCheckArg) => Promise<boolean>
 
-async function isClassLeadOrAssistant(session: SessionPayload, classId: string): Promise<boolean> {
+export async function isClassLeadOrAssistant(session: SessionPayload, classId: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin
     .from("classes")
     .select("lead_user_id, assistant_user_id")
     .eq("id", classId)
+    .eq("tenant_id", session.tenant_id)
     .maybeSingle()
   if (error) throw new Error(error.message)
   if (!data) return false
   return data.lead_user_id === session.sub || data.assistant_user_id === session.sub
 }
 
-async function isKidInOwnClass(session: SessionPayload, kidId: string): Promise<boolean> {
+export async function isKidInOwnClass(session: SessionPayload, kidId: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin
     .from("kids")
     .select("class_id")
@@ -54,6 +55,25 @@ async function isFamilyInOwnClass(session: SessionPayload, familyId: string): Pr
     if (row.class_id && (await isClassLeadOrAssistant(session, row.class_id))) return true
   }
   return false
+}
+
+/** Families with a child in a class the caller leads or assists (own_only family scope). */
+export async function ownFamilyIds(session: SessionPayload): Promise<string[]> {
+  const { data: classes, error } = await supabaseAdmin
+    .from("classes")
+    .select("id")
+    .eq("tenant_id", session.tenant_id)
+    .or(`lead_user_id.eq.${session.sub},assistant_user_id.eq.${session.sub}`)
+  if (error) throw new Error(error.message)
+  const classIds = (classes ?? []).map((c) => c.id)
+  if (classIds.length === 0) return []
+  const { data: kids, error: kidsError } = await supabaseAdmin
+    .from("kids")
+    .select("family_id")
+    .eq("tenant_id", session.tenant_id)
+    .in("class_id", classIds)
+  if (kidsError) throw new Error(kidsError.message)
+  return [...new Set((kids ?? []).map((k) => k.family_id).filter((x): x is string => !!x))]
 }
 
 function asId(arg: OwnershipCheckArg): string {
@@ -100,6 +120,9 @@ const OWNERSHIP_CHECKERS: Partial<Record<ResourceKey, OwnershipChecker>> = {
   },
 
   families: async (session, arg) => isFamilyInOwnClass(session, asId(arg)),
+
+  // kid_health is passed the kid's id. Prefer lib/permissions/kid-access.ts over can() for it.
+  kid_health: async (session, arg) => isKidInOwnClass(session, asId(arg)),
 
   staff: async (session, arg) => asId(arg) === session.sub,
 

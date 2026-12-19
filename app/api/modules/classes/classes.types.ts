@@ -1,7 +1,8 @@
 export type Class = {
   id: string
   name: string
-  average_year: string
+  min_age_months: number | null
+  max_age_months: number | null
   location_id: string
   starts_at: string
   ends_at: string
@@ -19,5 +20,5 @@ export type ClassWithRelations = Class & {
   waitlist_count: number
 }
 
-export type CreateClassDto = Omit<Class, "id">
-export type UpdateClassDto = Partial<CreateClassDto>
+export type CreateClassDto = Omit<Class, "id"> & { tenant_id: string }
+export type UpdateClassDto = Partial<Omit<Class, "id">>

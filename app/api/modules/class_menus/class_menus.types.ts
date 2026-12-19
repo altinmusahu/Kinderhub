@@ -7,6 +7,7 @@ export type ClassMenu = {
   date: string
   meal_type: MealType
   description: string
+  allergen_categories: string[]
   created_by: string
   created_at: string
 }
@@ -15,6 +16,10 @@ export type ClassMenuCell = {
   date: string
   meal_type: MealType
   description: string | null
+  /** Allergen categories in the dish (lib/kid-health ALLERGEN_CATEGORIES). */
+  allergen_categories: string[]
+  /** Children in the class whose allergies match — a count only, no names. */
+  allergen_match_count?: number
   id: string | null
   created_by_name: string | null
   created_at: string | null
@@ -26,6 +31,7 @@ export type UpsertClassMenuDto = {
   date: string
   meal_type: MealType
   description: string
+  allergen_categories: string[]
   created_by: string
 }
 

@@ -16,29 +16,56 @@ import { matchTab } from "@/lib/tabs"
 const TABS = ["Overview", "Salary", "Leaves", "Schedule", "Documents"] as const
 type Tab = typeof TABS[number]
 
-function OverviewTab({ user, userId }: { user: UserById; userId: string }) {
+function MissingRoleBanner({ canManageRoles, onAssign }: { canManageRoles: boolean; onAssign: () => void }) {
   return (
-    <div style={{ padding: "20px 28px 40px", display: "grid", gridTemplateColumns: "1.5fr 1fr", gap: 14, alignItems: "start" }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <PersonalCard user={user} userId={userId} />
-        <AccountCard  user={user} />
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <EmploymentCard user={user} userId={userId} />
-        <SalaryCard salary={user.salary} />
-      </div>
+    <div role="alert" style={{
+      margin: "20px 28px 0", padding: "11px 14px", borderRadius: 10,
+      background: "#FDF6E3", border: "1px solid #F0D080", color: "#8A6200",
+      display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", fontSize: 12.5,
+    }}>
+      <span style={{ flex: "1 1 240px" }}>
+        <strong>No permissions role assigned.</strong> This person can&apos;t open any area that needs a permission until they have a role.
+        {!canManageRoles && " Ask an Owner or Admin to assign one."}
+      </span>
+      {canManageRoles && (
+        <button className="kh-btn kh-btn--primary" style={{ fontSize: 12 }} onClick={onAssign}>Assign role</button>
+      )}
     </div>
   )
 }
 
-export default function EmployeeTabs({ user, userId, canEdit, viewerRole }: { user: UserById; userId: string; canEdit: boolean; viewerRole: string }) {
+type AhvAccess = { canView: boolean; canEdit: boolean }
+
+function OverviewTab({ user, userId, canManageRoles, canViewPay, ahvAccess }: { user: UserById; userId: string; canManageRoles: boolean; canViewPay: boolean; ahvAccess: AhvAccess }) {
+  const [roleEditRequest, setRoleEditRequest] = useState(0)
+  return (
+    <>
+    {!user.permission_role && <MissingRoleBanner canManageRoles={canManageRoles} onAssign={() => setRoleEditRequest(n => n + 1)} />}
+    <div style={{ padding: "20px 28px 40px", display: "grid", gridTemplateColumns: "1.5fr 1fr", gap: 14, alignItems: "start" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <PersonalCard user={user} userId={userId} ahvAccess={ahvAccess} />
+        <AccountCard  user={user} />
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <EmploymentCard user={user} userId={userId} canManageRoles={canManageRoles} editRequest={roleEditRequest} />
+        {canViewPay && <SalaryCard salary={user.salary} />}
+      </div>
+    </div>
+    </>
+  )
+}
+
+export default function EmployeeTabs({ user, userId, canEdit, canManageRoles, canViewPay, ahvAccess, viewerRole }: { user: UserById; userId: string; canEdit: boolean; canManageRoles: boolean; canViewPay: boolean; ahvAccess: AhvAccess; viewerRole: string }) {
   const searchParams = useSearchParams()
-  const [active, setActive] = useState<Tab>(matchTab(TABS, searchParams.get("tab")) ?? "Overview")
+  // Salary tab only for the person themselves or payroll authority (staff: full).
+  const visibleTabs = TABS.filter((t) => t !== "Salary" || canViewPay)
+  const requested = matchTab(TABS, searchParams.get("tab")) ?? "Overview"
+  const [active, setActive] = useState<Tab>(visibleTabs.includes(requested) ? requested : "Overview")
 
   return (
     <>
       <div className="kh-tabs" style={{ margin: "0 28px" }}>
-        {TABS.map(t => (
+        {visibleTabs.map(t => (
           <button
             key={t}
             className={`kh-tab${active === t ? " kh-tab--active" : ""}`}
@@ -49,8 +76,8 @@ export default function EmployeeTabs({ user, userId, canEdit, viewerRole }: { us
         ))}
       </div>
 
-      {active === "Overview"  && <OverviewTab  user={user} userId={userId} />}
-      {active === "Salary"    && <SalaryTab    userId={userId} />}
+      {active === "Overview"  && <OverviewTab  user={user} userId={userId} canManageRoles={canManageRoles} canViewPay={canViewPay} ahvAccess={ahvAccess} />}
+      {active === "Salary"    && canViewPay && <SalaryTab    userId={userId} canEdit={ahvAccess.canEdit || false} />}
       {active === "Leaves"    && <LeavesTab    userId={userId} canReview={canEdit} viewerRole={viewerRole} />}
       {active === "Schedule"  && <ScheduleTab  userId={userId} />}
       {active === "Documents" && <DocumentsTab userId={userId} title="Employees files" canEdit={canEdit} />}

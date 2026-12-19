@@ -3,6 +3,8 @@ import { getTenant } from "@/lib/get-tenant"
 import { logActivity } from "@/lib/log-activity"
 import { ParentsRepository } from "@/app/api/modules/parents/parents.repository"
 import { can } from "@/lib/permissions/can"
+import { parentIdentifiersSchema } from "@/app/api/modules/parents/parents.validation"
+import { ZodError } from "zod"
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -16,29 +18,33 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!allowed) return NextResponse.json({ error: "You don't have permission to edit this parent" }, { status: 403 })
 
     const body = await req.json()
+    const { personal_number } = parentIdentifiersSchema.parse(body)
 
+    // Only fields the caller sends are written. A narrow call (e.g. the custody-file upload,
+    // which sends just has_legal_custody_file_uploaded) used to reset phone, address, personal
+    // number, pick-up and active status to their defaults.
+    const given = <T,>(value: T | undefined, map: (v: T) => unknown = (v) => v) =>
+      value !== undefined ? map(value) : undefined
     const updated = await ParentsRepository.update(id, session.tenant_id, {
-      firstname:       body.firstname,
-      lastname:        body.lastname,
-      phone_number:    body.phone_number    ?? "",
-      personal_number: body.personal_number ?? "",
-      date_of_birth:   body.date_of_birth,
-      is_active:       body.is_active       ?? true,
-      address:         body.address         ?? "",
-      pick_up:         body.pick_up         ?? false,
-      // These five are new/optional — only touch them when the caller actually sends a
-      // value, so a narrow call (e.g. just flipping the custody-file flag after an
-      // upload) can't wipe out fields it never meant to touch.
-      email:                           body.email                          !== undefined ? (body.email || null) : undefined,
-      work_phone_number:               body.work_phone_number              !== undefined ? (body.work_phone_number || null) : undefined,
-      has_legal_custody:               body.has_legal_custody              !== undefined ? body.has_legal_custody : undefined,
-      custody_notes:                   body.custody_notes                  !== undefined ? (body.custody_notes || null) : undefined,
-      has_legal_custody_file_uploaded: body.has_legal_custody_file_uploaded !== undefined ? body.has_legal_custody_file_uploaded : undefined,
-    })
+      firstname:                       given(body.firstname),
+      lastname:                        given(body.lastname),
+      phone_number:                    given(body.phone_number, (v) => v ?? ""),
+      personal_number:                 personal_number,
+      date_of_birth:                   given(body.date_of_birth),
+      is_active:                       given(body.is_active),
+      address:                         given(body.address, (v) => v ?? ""),
+      pick_up:                         given(body.pick_up),
+      email:                           given(body.email, (v) => v || null),
+      work_phone_number:               given(body.work_phone_number, (v) => v || null),
+      has_legal_custody:               given(body.has_legal_custody),
+      custody_notes:                   given(body.custody_notes, (v) => v || null),
+      has_legal_custody_file_uploaded: given(body.has_legal_custody_file_uploaded),
+    } as Parameters<typeof ParentsRepository.update>[2])
 
-    logActivity(session, "updated", "Parent", `${body.firstname} ${body.lastname}`)
+    logActivity(session, "updated", "Parent", `${updated.firstname ?? existing.firstname} ${updated.lastname ?? existing.lastname}`, { id })
     return NextResponse.json(updated)
   } catch (e) {
+    if (e instanceof ZodError) return NextResponse.json({ error: e.issues[0]?.message ?? "Validation error" }, { status: 400 })
     const status = e instanceof Error && e.message === "Unauthorized" ? 401 : 500
     return NextResponse.json({ error: e instanceof Error ? e.message : "Error" }, { status })
   }
@@ -56,6 +62,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     if (!allowed) return NextResponse.json({ error: "You don't have permission to delete this parent" }, { status: 403 })
 
     await ParentsRepository.delete(id, session.tenant_id)
+    logActivity(session, "deleted", "Parent", `${existing.firstname} ${existing.lastname}`, { id })
     return NextResponse.json({ success: true })
   } catch (e) {
     const status = e instanceof Error && e.message === "Unauthorized" ? 401 : 500

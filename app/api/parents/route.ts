@@ -4,6 +4,8 @@ import { logActivity } from "@/lib/log-activity"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { can, hasAnyAccess } from "@/lib/permissions/can"
 import { ParentsService } from "@/app/api/modules/parents/parents.service"
+import { parentIdentifiersSchema } from "@/app/api/modules/parents/parents.validation"
+import { ZodError } from "zod"
 
 export async function GET() {
   try {
@@ -28,6 +30,8 @@ export async function POST(req: NextRequest) {
     const allowed = await can(session, "families", "edit", body.family_id)
     if (!allowed) return NextResponse.json({ error: "You don't have permission to add parents to this family" }, { status: 403 })
 
+    const { personal_number } = parentIdentifiersSchema.parse(body)
+
     // A guardian only needs a custody file once they're flagged as the legal custodian —
     // it always starts unregistered so the family shows the "missing file" warrant until
     // someone actually uploads it (see documents.upload + PATCH below).
@@ -40,7 +44,7 @@ export async function POST(req: NextRequest) {
         firstname:       body.firstname,
         lastname:        body.lastname,
         phone_number:    body.phone_number    ?? "",
-        personal_number: body.personal_number ?? "",
+        personal_number: personal_number ?? null,
         date_of_birth:   body.date_of_birth,
         is_active:       body.is_active       ?? true,
         address:         body.address         ?? "",
@@ -55,9 +59,10 @@ export async function POST(req: NextRequest) {
       .select()
       .single()
     if (error) throw new Error(error.message)
-    logActivity(session, "added", "Parent", `${body.firstname} ${body.lastname}`)
+    logActivity(session, "added", "Parent", `${body.firstname} ${body.lastname}`, { id: data.id })
     return NextResponse.json(data, { status: 201 })
   } catch (e) {
+    if (e instanceof ZodError) return NextResponse.json({ error: e.issues[0]?.message ?? "Validation error" }, { status: 400 })
     const status = e instanceof Error && e.message === "Unauthorized" ? 401 : 500
     return NextResponse.json({ error: e instanceof Error ? e.message : "Error" }, { status })
   }

@@ -8,8 +8,8 @@ import { ZodError } from "zod"
 
 export async function GET() {
   try {
-    await getTenant()
-    const classes = await ClassesService.getAll()
+    const { tenant_id } = await getTenant()
+    const classes = await ClassesService.getAll(tenant_id)
     return NextResponse.json(classes)
   } catch (e) {
     const status = e instanceof Error && e.message === "Unauthorized" ? 401 : 500
@@ -30,8 +30,8 @@ export async function POST(req: NextRequest) {
       capacity: Number(body.capacity),
       assistant_user_id: body.assistant_user_id || null,
     })
-    const cls = await ClassesService.create(parsed)
-    logActivity(session, "added", "Class", cls.name)
+    const cls = await ClassesService.create(parsed, session.tenant_id)
+    logActivity(session, "added", "Class", cls.name, { id: cls.id })
     return NextResponse.json(cls, { status: 201 })
   } catch (e) {
     if (e instanceof ZodError) return NextResponse.json({ error: e.issues[0]?.message ?? "Validation error" }, { status: 400 })

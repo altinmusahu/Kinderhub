@@ -5,7 +5,8 @@ export type { UserById }
 export type ClassRow = {
   id: string
   name: string
-  average_year: string
+  min_age_months: number | null
+  max_age_months: number | null
   starts_at: string
   ends_at: string
   capacity: number
@@ -34,6 +35,7 @@ export type SalaryRow = {
   user_id: string
   date: string
   salary: number
+  pay_period: "monthly" | "hourly" | "yearly"
   is_active: boolean
   currency_id: string
   symbol: string

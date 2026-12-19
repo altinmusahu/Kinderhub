@@ -22,6 +22,12 @@ export const FamiliesService = {
     return family
   },
 
+  async getActivityEntityIds(id: string, tenantId: string): Promise<string[]> {
+    const ids = await FamiliesRepository.findActivityEntityIds(id, tenantId)
+    if (!ids) throw new Error("Family not found")
+    return ids
+  },
+
   async create(input: CreateFamiliesDto): Promise<Families> {
     return FamiliesRepository.create(input)
   },

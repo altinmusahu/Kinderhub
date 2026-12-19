@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { Modal, MField, MSection, MGrid, MInput, MSelect, MBtn } from "./Modal"
+import { Modal, MField, MSection, MGrid, MInput, MSelect, MBtn, MSegmented } from "./Modal"
+import { formatAgeRange, yearsToMonthRange } from "@/lib/age-range"
 
 type User = { id: string; name: string; lastname: string }
 type Location = { id: string; name: string }
@@ -40,7 +41,7 @@ export default function AddClassModal({ triggerLabel = "+ New class" }: { trigge
   const [globalCloses, setGlobalCloses] = useState("17:30")
 
   const [form, setForm] = useState({
-    name: "", average_year: "", location_id: "",
+    name: "", min_age: "", max_age: "", age_unit: "Years", location_id: "",
     capacity: "", lead_user_id: "", assistant_user_id: "",
     starts_at: "", ends_at: "",
   })
@@ -77,7 +78,7 @@ export default function AddClassModal({ triggerLabel = "+ New class" }: { trigge
   function close() {
     setOpen(false)
     setError("")
-    setForm({ name: "", average_year: "", location_id: "", capacity: "", lead_user_id: "", assistant_user_id: "", starts_at: "", ends_at: "" })
+    setForm({ name: "", min_age: "", max_age: "", age_unit: "Years", location_id: "", capacity: "", lead_user_id: "", assistant_user_id: "", starts_at: "", ends_at: "" })
     setActiveDays(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"])
     setSchedule({ Monday: { ...DEFAULT_TIME }, Tuesday: { ...DEFAULT_TIME }, Wednesday: { ...DEFAULT_TIME }, Thursday: { ...DEFAULT_TIME }, Friday: { ...DEFAULT_TIME } })
     setGlobalOpens("08:00")
@@ -92,6 +93,15 @@ export default function AddClassModal({ triggerLabel = "+ New class" }: { trigge
     return result
   }
 
+  // "3"–"5" years → 36–71 months (3rd birthday until the day before the 6th); months are taken as-is.
+  function buildAgeRange(): { min_age_months: number; max_age_months: number } | null {
+    const min = Number(form.min_age), max = Number(form.max_age)
+    if (form.min_age === "" || form.max_age === "" || !Number.isInteger(min) || !Number.isInteger(max) || min < 0 || min > max) return null
+    const range = form.age_unit === "Years" ? yearsToMonthRange(min, max) : { min_age_months: min, max_age_months: max }
+    return range.max_age_months <= 216 ? range : null
+  }
+  const agePreview = buildAgeRange()
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError("")
@@ -103,6 +113,8 @@ export default function AddClassModal({ triggerLabel = "+ New class" }: { trigge
     if (!form.starts_at) { setError("Start date is required."); return }
     if (!form.ends_at)   { setError("End date is required."); return }
     if (form.ends_at < form.starts_at) { setError("End date must be after start date."); return }
+    const ageRange = buildAgeRange()
+    if (!ageRange) { setError("Enter a valid age range: whole numbers, minimum not above maximum, under 18 years."); return }
 
     startSave(async () => {
       const res = await fetch("/api/classes", {
@@ -110,7 +122,8 @@ export default function AddClassModal({ triggerLabel = "+ New class" }: { trigge
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name:               form.name,
-          average_year:       form.average_year,
+          min_age_months:     ageRange.min_age_months,
+          max_age_months:     ageRange.max_age_months,
           location_id:        form.location_id,
           starts_at:          form.starts_at,
           ends_at:            form.ends_at,
@@ -163,8 +176,19 @@ export default function AddClassModal({ triggerLabel = "+ New class" }: { trigge
               <MField label="Class name" required>
                 <MInput value={form.name} onChange={e => setField("name", e.target.value)} placeholder="e.g. Willow" required autoFocus />
               </MField>
-              <MField label="Age range" required hint="Shown to families">
-                <MInput value={form.average_year} onChange={e => setField("average_year", e.target.value)} placeholder="e.g. 2–3 yr" required />
+              <MField
+                label="Age range"
+                required
+                hint={agePreview
+                  ? `${formatAgeRange(agePreview)} — children outside this range need an override to join`
+                  : form.age_unit === "Years" ? "e.g. 3 to 5 admits from the 3rd birthday until the day before the 6th" : "e.g. 18 to 36 months"}
+              >
+                <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 6, alignItems: "center" }}>
+                  <MInput type="number" min={0} step={1} inputMode="numeric" aria-label="Minimum age" value={form.min_age} onChange={e => setField("min_age", e.target.value)} placeholder="3" required />
+                  <span style={{ fontSize: 12, color: "var(--kh-ink-400)" }}>to</span>
+                  <MInput type="number" min={0} step={1} inputMode="numeric" aria-label="Maximum age" value={form.max_age} onChange={e => setField("max_age", e.target.value)} placeholder="5" required />
+                </div>
+                <MSegmented options={["Years", "Months"]} value={form.age_unit} onChange={v => setField("age_unit", v)} />
               </MField>
               <MField label="Location" required>
                 <MSelect value={form.location_id} onChange={e => setField("location_id", e.target.value)} required>

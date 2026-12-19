@@ -34,6 +34,9 @@ export const KidAttendanceService = {
         check_out_to: null,
         back_up_check_out_to: null,
         pickup_note: null,
+        picked_up_by_type: null,
+        picked_up_by_id: null,
+        picked_up_by_name: null,
         status: "pending",
         absent_reason: null,
         tenant_id: tenantId,
@@ -44,6 +47,10 @@ export const KidAttendanceService = {
         check_out_to_name: null,
       }
     })
+  },
+
+  async getForKid(tenantId: string, kidId: string): Promise<KidAttendanceWithDetails[]> {
+    return KidAttendanceRepository.findByKid(tenantId, kidId)
   },
 
   async upsertForKid(input: UpsertKidAttendanceDto): Promise<KidAttendanceWithDetails> {

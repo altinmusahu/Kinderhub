@@ -66,6 +66,7 @@ export const WaitlistRepository = {
     const { data: currentClasses, error: classError } = await supabaseAdmin
       .from("classes")
       .select("id, name")
+      .eq("tenant_id", tenantId)
       .in("id", currentClassIds)
     if (classError) throw new Error(classError.message)
     const currentClassName = new Map((currentClasses ?? []).map((c) => [c.id, c.name]))

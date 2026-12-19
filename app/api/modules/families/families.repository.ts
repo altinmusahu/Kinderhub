@@ -69,6 +69,48 @@ export const FamiliesRepository = {
     }
   },
 
+  /**
+   * Ids of every record that belongs to a family — the family itself, its parents, its kids,
+   * documents attached to any of them, and its billing records — for scoping the activity
+   * feed. Null when the family isn't in the tenant.
+   */
+  async findActivityEntityIds(id: string, tenantId: string): Promise<string[] | null> {
+    const { data: family, error: familyError } = await supabaseAdmin
+      .from("families")
+      .select("id")
+      .eq("id", id)
+      .eq("tenant_id", tenantId)
+      .maybeSingle()
+    if (familyError) throw new Error(familyError.message)
+    if (!family) return null
+
+    const [parentsRes, kidsRes, billingRes] = await Promise.all([
+      supabaseAdmin.from("parents").select("id").eq("tenant_id", tenantId).eq("family_id", id),
+      supabaseAdmin.from("kids").select("id").eq("tenant_id", tenantId).eq("family_id", id),
+      // billing has no tenant_id column; the family was tenant-checked above.
+      supabaseAdmin.from("billing").select("id").eq("family_id", id),
+    ])
+    for (const res of [parentsRes, kidsRes, billingRes]) {
+      if (res.error) throw new Error(res.error.message)
+    }
+    const parentIds = (parentsRes.data ?? []).map((r: { id: string }) => r.id)
+    const kidIds = (kidsRes.data ?? []).map((r: { id: string }) => r.id)
+    const billingIds = (billingRes.data ?? []).map((r: { id: string }) => r.id)
+
+    const owners = [`family_id.eq.${id}`]
+    if (kidIds.length) owners.push(`kid_id.in.(${kidIds.join(",")})`)
+    if (parentIds.length) owners.push(`parent_id.in.(${parentIds.join(",")})`)
+    const { data: docs, error: docsError } = await supabaseAdmin
+      .from("documents")
+      .select("id")
+      .eq("tenant_id", tenantId)
+      .or(owners.join(","))
+    if (docsError) throw new Error(docsError.message)
+    const documentIds = (docs ?? []).map((r: { id: string }) => r.id)
+
+    return [id, ...parentIds, ...kidIds, ...documentIds, ...billingIds]
+  },
+
   async findById(id: string, tenantId: string): Promise<Families | null> {
     const { data, error } = await supabaseAdmin
       .from("families")

@@ -14,7 +14,11 @@ function fileExt(url: string) {
   return fileName(url).split(".").pop()?.toUpperCase() ?? "FILE"
 }
 
-export function DocumentsTab({ userId, familyId, title, canEdit = true }: { userId?: string, familyId?: string, title: string, canEdit?: boolean }) {
+export function DocumentsTab({ userId, familyId, kidId, title, canEdit = true }: { userId?: string, familyId?: string, kidId?: string, title: string, canEdit?: boolean }) {
+  const endpoint = userId ? `/api/users/${userId}/documents`
+    : familyId ? `/api/families/${familyId}/documents`
+    : kidId ? `/api/children/${kidId}/documents`
+    : null
   const [docs, setDocs] = useState<DocRow[] | null>(null)
   const [loading, setLoading] = useState(false)
   const [loaded, setLoaded] = useState(false)
@@ -25,11 +29,9 @@ export function DocumentsTab({ userId, familyId, title, canEdit = true }: { user
 
   async function load() {
     if (loaded) return
-    if (!userId && !familyId) return
+    if (!endpoint) return
     setLoading(true)
-    const res = userId
-      ? await fetch(`/api/users/${userId}/documents`)
-      : await fetch(`/api/families/${familyId}/documents`)
+    const res = await fetch(endpoint)
     const data = await res.json()
     setDocs(Array.isArray(data) ? data : [])
     setLoading(false)
@@ -46,17 +48,12 @@ export function DocumentsTab({ userId, familyId, title, canEdit = true }: { user
     const fd = new FormData()
     fd.append("file", file)
 
-    let res
-
-    if(userId) {
-      res = await fetch(`/api/users/${userId}/documents`, { method: "POST", body: fd })
-    } else if (familyId) {
-      res = await fetch(`/api/families/${familyId}/documents`, { method: "POST", body: fd })
-    } else {
-      setError("No user or family ID provided.")
+    if (!endpoint) {
+      setError("No user, family or child provided.")
       setUploading(false)
       return
     }
+    const res = await fetch(endpoint, { method: "POST", body: fd })
 
     if (res.ok) {
       const doc: DocRow = await res.json()
@@ -70,25 +67,16 @@ export function DocumentsTab({ userId, familyId, title, canEdit = true }: { user
 
   async function handleDelete(doc: DocRow) {
     setDeleting(doc.id)
-    let res
-    
-    if(userId) {
-      res = await fetch(`/api/users/${userId}/documents`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ documentId: doc.id, storagePath: doc.storage_path }),
-      })
-    } else if (familyId) {
-      res = await fetch(`/api/families/${familyId}/documents`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ documentId: doc.id, storagePath: doc.storage_path }),
-      })
-    } else {
-      setError("No user or family ID provided.")
+    if (!endpoint) {
+      setError("No user, family or child provided.")
       setDeleting(null)
       return
     }
+    const res = await fetch(endpoint, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ documentId: doc.id, storagePath: doc.storage_path }),
+    })
     if (res.ok) {
       setDocs(prev => (prev ?? []).filter(d => d.id !== doc.id))
     } else {

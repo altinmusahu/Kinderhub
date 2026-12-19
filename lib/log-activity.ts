@@ -29,12 +29,24 @@ export type ActivityEntity =
   | "Role"
   | "Leave request"
   | "Assistant feedback"
+  | "Waitlist"
+  | "Billing record"
+  // Child profile. Health entries never name the allergen, medication or note — only the child.
+  | "Health record"
+  | "Emergency contact"
+  | "Authorised pickup"
+  | "Pickup restriction"
+  | "Diet"
 
+// `ref.id` is the id of the record the activity is about (the kid, parent, document…). It is
+// what lets a detail page list only its own activity (ActivitiesService.getForEntities); rows
+// logged without it only show in the tenant-wide feed.
 export async function logActivity(
   session: SessionPayload,
   action: ActivityAction,
   entity: ActivityEntity,
-  entityName?: string
+  entityName?: string,
+  ref?: { id: string | null | undefined }
 ): Promise<void> {
   try {
     // Resolve the executor's full name from the users table
@@ -53,6 +65,8 @@ export async function logActivity(
       executor_id: session.sub,
       activity,
       tenant_id: session.tenant_id,
+      entity_type: entity,
+      entity_id: ref?.id ?? null,
     })
   } catch {
     // Activity logging must never crash the main request

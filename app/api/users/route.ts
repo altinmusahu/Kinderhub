@@ -4,13 +4,16 @@ import { createUserSchema } from "@/app/api/modules/user/user.validation"
 import { getTenant } from "@/lib/get-tenant"
 import { logActivity } from "@/lib/log-activity"
 import { can } from "@/lib/permissions/can"
+import { canViewStaffAhv } from "@/lib/permissions/payroll"
+import { withAhvVisibility } from "@/app/api/modules/user/user.service"
 import { ZodError } from "zod"
 
 export async function GET() {
   try {
-    const { tenant_id } = await getTenant()
-    const users = await UserService.getAll(tenant_id)
-    return NextResponse.json(users)
+    const session = await getTenant()
+    const users = await UserService.getAll(session.tenant_id)
+    const canViewAll = await canViewStaffAhv(session)
+    return NextResponse.json(users.map((u) => withAhvVisibility(u, canViewAll || u.id === session.sub)))
   } catch (error) {
     const status = error instanceof Error && error.message === "Unauthorized" ? 401 : 500
     return NextResponse.json({ error: error instanceof Error ? error.message : "Failed to fetch users" }, { status })

@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
       .select()
       .single()
     if (error) throw new Error(error.message)
-    logActivity(session, "added", "Family", body.name)
+    logActivity(session, "added", "Family", body.name, { id: data.id })
     return NextResponse.json(data, { status: 201 })
   } catch (e) {
     const status = e instanceof Error && e.message === "Unauthorized" ? 401 : 500

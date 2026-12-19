@@ -12,6 +12,10 @@ function addDays(isoDate: string, days: number): string {
 }
 
 export const ClassMenusService = {
+  async getCell(tenantId: string, classId: string, date: string, mealType: MealType) {
+    return ClassMenusRepository.findOne(tenantId, classId, date, mealType)
+  },
+
   async getWeek(tenantId: string, classId: string, weekStart: string): Promise<ClassMenuCell[]> {
     const weekEnd = addDays(weekStart, 6)
     const rows = await ClassMenusRepository.findForClassAndRange(tenantId, classId, weekStart, weekEnd)
@@ -27,6 +31,7 @@ export const ClassMenusService = {
           date,
           meal_type: mealType,
           description: existing?.description ?? null,
+          allergen_categories: existing?.allergen_categories ?? [],
           id: existing?.id ?? null,
           created_by_name: existing?.created_by_name ?? null,
           created_at: existing?.created_at ?? null,
@@ -36,12 +41,12 @@ export const ClassMenusService = {
     return cells
   },
 
-  async saveCell(tenantId: string, classId: string, userId: string, date: string, mealType: MealType, description: string): Promise<ClassMenuCell> {
+  async saveCell(tenantId: string, classId: string, userId: string, date: string, mealType: MealType, description: string, allergenCategories: string[] = []): Promise<ClassMenuCell> {
     const existing = await ClassMenusRepository.findOne(tenantId, classId, date, mealType)
 
     const saved = existing
-      ? await ClassMenusRepository.update(existing.id, description, userId)
-      : await ClassMenusRepository.create({ tenant_id: tenantId, class_id: classId, date, meal_type: mealType, description, created_by: userId })
+      ? await ClassMenusRepository.update(existing.id, tenantId, description, allergenCategories, userId)
+      : await ClassMenusRepository.create({ tenant_id: tenantId, class_id: classId, date, meal_type: mealType, description, allergen_categories: allergenCategories, created_by: userId })
 
     const { data: user } = await supabaseAdmin
       .from("users")
@@ -53,6 +58,7 @@ export const ClassMenusService = {
       date: saved.date,
       meal_type: saved.meal_type,
       description: saved.description,
+      allergen_categories: saved.allergen_categories ?? [],
       id: saved.id,
       created_by_name: user ? `${user.name} ${user.lastname}` : null,
       created_at: saved.created_at,
@@ -66,11 +72,11 @@ export const ClassMenusService = {
       if (!cell.description) continue
       const existing = await ClassMenusRepository.findOne(tenantId, targetClassId, cell.date, cell.meal_type)
       if (existing) {
-        await ClassMenusRepository.update(existing.id, cell.description, userId)
+        await ClassMenusRepository.update(existing.id, tenantId, cell.description, cell.allergen_categories, userId)
       } else {
         await ClassMenusRepository.create({
           tenant_id: tenantId, class_id: targetClassId, date: cell.date, meal_type: cell.meal_type,
-          description: cell.description, created_by: userId,
+          description: cell.description, allergen_categories: cell.allergen_categories, created_by: userId,
         })
       }
     }

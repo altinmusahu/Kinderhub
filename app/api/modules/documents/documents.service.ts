@@ -56,7 +56,7 @@ export const DocumentsService = {
   },
 
   async upload(input: UploadDocumentInput): Promise<DocumentWithSubject> {
-    const { file, kid_id, user_id, family_id, parent_id, class_id } = input
+    const { tenant_id, file, kid_id, user_id, family_id, parent_id, class_id } = input
     if (!kid_id && !user_id && !family_id && !parent_id) {
       throw new Error("Select a family, staff member, parent, or child for this document")
     }
@@ -66,7 +66,7 @@ export const DocumentsService = {
 
     await DocumentsRepository.uploadFile(storagePath, file)
 
-    const created = await DocumentsRepository.create({ file_url: storagePath, kid_id, user_id, family_id, parent_id, class_id })
+    const created = await DocumentsRepository.create({ file_url: storagePath, kid_id, user_id, family_id, parent_id, class_id, tenant_id })
     const signedUrl = await DocumentsRepository.createSignedUrl(storagePath)
 
     return {

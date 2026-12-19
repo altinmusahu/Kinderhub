@@ -1,7 +1,7 @@
 import { cookies } from "next/headers"
 import AddStaffModal from "@/components/ui/AddStaffModal"
 import ExportStaffButton from "@/app/components/dashboard/ExportStaffButton"
-import { UserService } from "@/app/api/modules/user/user.service"
+import { UserService, withPayVisibility } from "@/app/api/modules/user/user.service"
 import { LeaveRequestsService } from "@/app/api/modules/leave_requests/leave_requests.service"
 import { verifyToken, cookieName } from "@/lib/auth"
 import { redirect } from "next/navigation"
@@ -40,6 +40,8 @@ export default async function StaffPage() {
   ])
 
   const users = level === "own_only" ? allUsers.filter((u) => u.id === session!.sub) : allUsers
+  // Pay column: only staff:full (payroll) sees everyone's pay; others see their own row's only.
+  const seeAllPay = level === "full"
 
   const staff: UserWithWorkTrackingAndDepartment[] = users.map((u) => {
     return {
@@ -55,8 +57,10 @@ export default async function StaffPage() {
       department_name: u.department_name,
       position_name: u.position_name,
       profile_picture_url: u.profile_picture_url,
-      salary: u.salary,
-      salary_symbol: u.salary_symbol,
+      ...withPayVisibility(
+        { salary: u.salary, salary_symbol: u.salary_symbol, salary_pay_period: u.salary_pay_period },
+        seeAllPay || u.id === session!.sub,
+      ),
     }
   })
 

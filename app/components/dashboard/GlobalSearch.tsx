@@ -116,7 +116,7 @@ export default function GlobalSearch() {
             <div>
               <div className="kh-search-section-label"><Baby size={11} /> Kids</div>
               {results.kids.map((k) => (
-                <button key={k.id} className="kh-search-item" onClick={() => goTo(`/dashboard/families/${k.family_id}`)}>
+                <button key={k.id} className="kh-search-item" onClick={() => goTo(`/dashboard/kids/${k.id}`)}>
                   <span className="kh-search-item-title">{k.firstname} {k.lastname}</span>
                   {k.family_name && <span className="kh-search-item-sub">{k.family_name}</span>}
                 </button>

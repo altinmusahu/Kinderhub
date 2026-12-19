@@ -4,11 +4,13 @@ import { logActivity } from "@/lib/log-activity"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { KidsService } from "../modules/kids/kids.service"
 import { can } from "@/lib/permissions/can"
+import { createKidBodySchema, kidDateOfBirthWarnings } from "../modules/kids/kids.validation"
+import { ZodError } from "zod"
 
 export async function POST(req: NextRequest) {
   try {
     const session = await getTenant()
-    const body = await req.json()
+    const body = createKidBodySchema.parse(await req.json())
 
     const allowed = await can(session, "families", "edit", body.family_id)
     if (!allowed) return NextResponse.json({ error: "You don't have permission to add a child to this family" }, { status: 403 })
@@ -20,19 +22,21 @@ export async function POST(req: NextRequest) {
         firstname:       body.firstname,
         lastname:        body.lastname,
         date_of_birth:   body.date_of_birth,
-        gender:          body.gender          ?? "Other",
-        personal_number: body.personal_number ?? null,
-        class_id:        body.class_id        ?? null,
+        gender:          body.gender,
+        personal_number: body.personal_number,
+        // Never set here: enrollment goes through PUT /api/kids/:classId/kids/:kidId so that
+        // capacity and the class age range are checked.
+        class_id:        null,
         tenant_id:       session.tenant_id,
-        allergy:         body.allergy?.trim()  || null,
-        special:         body.special?.trim()  || null,
       })
-      .select()
+      // Health columns are never echoed back.
+      .select("id, firstname, lastname, date_of_birth, gender, personal_number, class_id, family_id, created_at")
       .single()
     if (error) throw new Error(error.message)
-    logActivity(session, "added", "Child", `${body.firstname} ${body.lastname}`)
-    return NextResponse.json(data, { status: 201 })
+    logActivity(session, "added", "Child", `${body.firstname} ${body.lastname}`, { id: data.id })
+    return NextResponse.json({ ...data, warnings: kidDateOfBirthWarnings(body.date_of_birth) }, { status: 201 })
   } catch (e) {
+    if (e instanceof ZodError) return NextResponse.json({ error: e.issues[0]?.message ?? "Validation error" }, { status: 400 })
     const status = e instanceof Error && e.message === "Unauthorized" ? 401 : 500
     return NextResponse.json({ error: e instanceof Error ? e.message : "Error" }, { status })
   }

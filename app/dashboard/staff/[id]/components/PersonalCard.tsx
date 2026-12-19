@@ -4,8 +4,33 @@ import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import type { UserById } from "./types"
 import { Field, SaveBar } from "./Field"
+import { maskAhv } from "@/lib/identifiers"
 
-export function PersonalCard({ user, userId }: { user: UserById; userId: string }) {
+// AHV/AVS number: masked by default (756.••••.••••.12). The server only sends the full value
+// to the person themselves or someone with payroll authority (staff: full); they can reveal it,
+// and only payroll authority can change it.
+function AhvField({ value, editing, canView, canEdit }: { value: string; editing: boolean; canView: boolean; canEdit: boolean }) {
+  const [revealed, setRevealed] = useState(false)
+  if (editing && canEdit) {
+    return <Field label="AHV/AVS number" name="personal_number" value={value} disabled={false} />
+  }
+  const shown = canView && revealed ? value : (maskAhv(value) ?? "")
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "140px 1fr", gap: 10, padding: "9px 0", borderTop: "1px solid var(--kh-border-soft)", fontSize: 12.5 }}>
+      <span style={{ color: "var(--kh-ink-400)", alignSelf: "center" }}>AHV/AVS number</span>
+      <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+        <span style={{ fontFamily: "var(--kh-font-mono)", color: value ? "var(--kh-ink-800)" : "var(--kh-ink-300)", overflowWrap: "anywhere" }}>{value ? shown : "—"}</span>
+        {value && canView && (
+          <button type="button" className="kh-btn" style={{ fontSize: 11, padding: "2px 8px" }} onClick={() => setRevealed(r => !r)}>
+            {revealed ? "Hide" : "Show"}
+          </button>
+        )}
+      </span>
+    </div>
+  )
+}
+
+export function PersonalCard({ user, userId, ahvAccess }: { user: UserById; userId: string; ahvAccess: { canView: boolean; canEdit: boolean } }) {
   const router = useRouter()
   const [editing, setEditing] = useState(false)
   const [saving, startSave] = useTransition()
@@ -19,7 +44,8 @@ export function PersonalCard({ user, userId }: { user: UserById; userId: string 
       lastname:        fd.get("lastname"),
       email:           fd.get("email"),
       phone_number:    fd.get("phone_number"),
-      personal_number: fd.get("personal_number"),
+      // Only sent by someone allowed to change it; otherwise the field isn't in the form at all.
+      ...(ahvAccess.canEdit ? { personal_number: fd.get("personal_number") } : {}),
       date_of_birth:   fd.get("date_of_birth"),
       street:          (fd.get("street") as string) || null,
       house_number:    (fd.get("house_number") as string) || null,
@@ -55,7 +81,7 @@ export function PersonalCard({ user, userId }: { user: UserById; userId: string 
           <Field label="Last name"     name="lastname"        value={u.lastname}                disabled={!editing} />
           <Field label="Email"         name="email"           value={u.email}       type="email" disabled={!editing} />
           <Field label="Phone"         name="phone_number"    value={u.phone_number || ""}      disabled={!editing} />
-          <Field label="Personal No."  name="personal_number" value={u.personal_number || ""}   disabled={!editing} />
+          <AhvField value={u.personal_number || ""} editing={editing} canView={ahvAccess.canView} canEdit={ahvAccess.canEdit} />
           <Field label="Date of birth" name="date_of_birth"   value={u.date_of_birth || ""} type="date" disabled={!editing} />
           <Field label="Street"        name="street"          value={a?.street || ""}       disabled={!editing} />
           <Field label="House No."     name="house_number"    value={a?.house_number || ""} disabled={!editing} />

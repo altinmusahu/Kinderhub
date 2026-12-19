@@ -212,8 +212,11 @@ Data table of classes that are kids registered to
 | Name | Type | Constraints |
 |------|------|-------------|
 | `id` | `uuid` | Primary |
+| `tenant_id` | `uuid` | FK → `tenants(id)`. Added and backfilled (lead teacher → assistant → location tenant) by `20261219110000_classes_tenant_id.sql`; NOT NULL once every class has one. Every classes query filters on it |
 | `name` | `text` |  |
-| `average_year` | `text` |  |
+| `average_year` | `text` | Nullable. **Deprecated** — replaced by the two columns below, no longer written (`20261219100000_class_age_range_months.sql`) |
+| `min_age_months` | `int` | Nullable. Youngest admitted age in completed months, inclusive ("3–5" → 36) |
+| `max_age_months` | `int` | Nullable. Oldest admitted age in completed months, inclusive ("3–5" → 71). Check: both null, or 0 ≤ min ≤ max ≤ 216 |
 | `location_id` | `uuid` |  |
 | `capacity` | `numeric` |  |
 | `lead_user_id` | `uuid` |  |
@@ -283,6 +286,8 @@ Data table of activities
 | `activity` | `text` |  |
 | `created_at` | `timestamptz` |  |
 | `tenant_id` | `uuid` |  |
+| `entity_type` | `text` | Nullable. The `ActivityEntity` the row is about (`20261219100200_activities_entity_refs.sql`) |
+| `entity_id` | `uuid` | Nullable. Id of the record the row is about; used to scope a detail page's feed (`ActivitiesRepository.findByEntityIds`). Null on rows logged before this column existed |
 
 ## Table `kid_attendance`
 
@@ -307,6 +312,11 @@ Data table of kid attendance
 | `absent_reason` | `text` |  Nullable |
 | `tenant_id` | `uuid` |  |
 | `created_at` | `timestamptz` |  |
+| `picked_up_by_type` | `text` | Nullable. `'guardian'` or `'authorised_pickup'` (Zod). Required on check-out since `20261219120300_attendance_pickup_and_menu_allergens.sql` |
+| `picked_up_by_id` | `uuid` | Nullable. `parents.id` or `kid_authorised_pickups.id` (no FK: either table) |
+| `picked_up_by_name` | `text` | Nullable. Name at check-out time, kept if the person is later removed |
+
+`check_out_to` is still filled when a guardian picks up; `back_up_check_out_to` is no longer written.
 
 ## Table `incidents`
 
@@ -435,6 +445,7 @@ Data table of salary tracking per user
 | `user_id` | `uuid` |  |
 | `date` | `date` |  |
 | `salary` | `numeric` |  |
+| `pay_period` | `text` | `'monthly'` \| `'hourly'` \| `'yearly'` (Zod), default `'monthly'` (`20261219100300_salary_pay_period.sql`) |
 | `is_active` | `bool` |  |
 | `currency_id` | `uuid` |  |
 
@@ -688,3 +699,72 @@ One row per question (`role = 'user'`) and per answer (`role = 'assistant'`). Us
 | `created_at` | `timestamptz` | default `now()` |
 
 Indexes: `(tenant_id, created_at)`, `(conversation_id, created_at)`.
+
+## Table `class_enrollment_overrides`
+
+Audit trail for enrolling a child whose age is outside the class range — written only when a user with `classes:edit` ticks "Override age range" and gives a reason (`ClassEnrollmentService.enroll`). Migration: `20261219100100_class_enrollment_overrides.sql`.
+
+### Columns
+
+| Name | Type | Constraints |
+|------|------|-------------|
+| `id` | `uuid` | Primary, default `gen_random_uuid()` |
+| `tenant_id` | `uuid` | FK → `tenants(id)` |
+| `class_id` | `uuid` | FK → `classes(id)`, `ON DELETE CASCADE` |
+| `kid_id` | `uuid` | FK → `kids(id)`, `ON DELETE CASCADE` |
+| `override_type` | `text` | `'age_range'` (Zod) |
+| `reason` | `text` | Required. Not copied into `activities` (it may describe the child's health or development) |
+| `kid_age_months` | `int` | Nullable. Age at `reference_date` |
+| `min_age_months` / `max_age_months` | `int` | Class range at the time |
+| `reference_date` | `date` | Class start date if still in the future, else the enrollment day |
+| `created_by` | `uuid` | FK → `users(id)` |
+| `created_at` | `timestamptz` | default `now()` |
+
+Rows are written by `public.enroll_kid_in_class(...)` (`20261219110200_enroll_kid_function.sql`) in the same transaction as the enrollment. That function locks the class row (`FOR UPDATE`), re-counts enrolled children and returns `ENROLLED` / `ALREADY_ENROLLED` / `CLASS_FULL` / `CLASS_NOT_FOUND` / `KID_NOT_FOUND`, so two concurrent enrollments can't overfill a class. Execute is granted to `service_role` only.
+
+## Table `sensitive_data_access_log`
+
+Read audit for sensitive personal data (nFADP). One row each time health data (`kids.allergy`, `kids.special`) is shown — today the class roster's "Allergy & medical" card. If the row can't be written, the data is not shown. Migration: `20261219110100_health_permission_and_read_audit.sql` (which also seeds the `health` permission for every role).
+
+| Name | Type | Constraints |
+|------|------|-------------|
+| `id` | `uuid` | Primary, default `gen_random_uuid()` |
+| `tenant_id` | `uuid` | FK → `tenants(id)` |
+| `user_id` | `uuid` | FK → `users(id)` — who viewed it |
+| `resource` | `text` | `'health'` (Zod) |
+| `context` | `text` | Where it was shown, e.g. `'class_roster'` (Zod) |
+| `subject_type` / `subject_id` | `text` / `uuid` | `'class'` + class id, or `'kid'` + kid id |
+| `kid_ids` | `uuid[]` | Children whose health notes were actually returned (GIN index) |
+| `created_at` | `timestamptz` | default `now()` |
+
+**Superseded by `kid_health_access_log`.** Its rows were copied there (one per child) by `20261219120100_kid_health_tables.sql`; nothing writes to it any more. Kept so the history isn't lost; can be dropped later.
+
+## Child health tables (`20261219120100_kid_health_tables.sql`)
+
+All are **sensitive** (permission resource `kid_health`), carry `tenant_id` + `kid_id` (FK `kids`, `ON DELETE CASCADE`) and `created_at`; ids default `gen_random_uuid()`. Never selected by bulk queries, never sent to the AI assistant.
+
+| Table | Columns |
+|------|---------|
+| `kid_allergies` | `allergen` text, `allergen_category` text (`peanut, tree_nut, milk, egg, gluten, soy, fish, shellfish, sesame, other`), `severity` text (`mild, moderate, severe, anaphylaxis`), `reaction`, `action_plan` text nullable, `has_epipen` bool default false, `verified_by_doctor` bool default false, `created_by` FK users, `updated_at` |
+| `kid_medical_notes` | `type` text (`condition, dietary, other`), `title`, `notes` nullable, `created_by`, `updated_at` |
+| `kid_medication_plans` | `name`, `dose`, `route`, `schedule_text`, `as_needed` bool, `reason`, `start_date`, `end_date` (check `end_date >= start_date`), `authorised_by_parent_id` FK parents (set null), `authorisation_doc_id` FK documents (set null), `created_by`, `updated_at` |
+| `kid_medication_logs` | `plan_id` FK plans **`ON DELETE RESTRICT`** (a plan with recorded doses can't be deleted — end it instead), `given_at` timestamptz, `dose_given`, `given_by_user_id` FK users, `witnessed_by_user_id` FK users nullable, `notes` |
+| `kid_health_access_log` | `user_id` FK users, `action` text (`view, edit, export`), `context` text (`profile, class_roster, menu, allergy_sheet, health_export`). Written **before** health data is read; if the write fails nothing is shown |
+
+Enum-like text columns are validated with Zod (`app/api/modules/kid_health/kid_health.validation.ts`), not Postgres enums.
+
+## Diet, contacts and pickup tables (`20261219120200_kid_diet_and_pickups.sql`)
+
+Not health data: readable by anyone who can see the child, editable with `families: edit`.
+
+| Table | Columns |
+|------|---------|
+| `kid_diet` | `kid_id` **unique**, `preferences` text[] (`vegetarian, vegan, no_pork, no_beef, halal, kosher`), `notes`, `updated_by`, `updated_at` |
+| `kid_emergency_contacts` | `name`, `relation`, `phone`, `alt_phone`, `notes`, `priority` int |
+| `kid_authorised_pickups` | `name`, `relation`, `phone`, `photo_path` (private `documents` bucket, `pickups/<tenant>/<kid>/…`, signed URLs only), `id_check_note`, `valid_from` / `valid_until` (check until ≥ from), `created_by_parent_id` FK parents |
+| `kid_pickup_restrictions` | `person_name`, `parent_id` FK parents nullable (restricts a guardian), `note`, `document_id` FK documents (set null), `created_by` |
+
+## `class_menus.allergen_categories` (`20261219120300_…`)
+
+`text[] not null default '{}'` — allergen categories a dish contains, same list as `kid_allergies.allergen_category`. The menu grid counts children in the class with a matching allergy (category `other` never matches automatically).
+

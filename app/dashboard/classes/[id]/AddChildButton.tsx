@@ -2,9 +2,9 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import AddChildModal from "./AddChildModal"
+import AddChildModal, { type AddChildClassInfo } from "./AddChildModal"
 
-export default function AddChildButton({ classId }: { classId: string }) {
+export default function AddChildButton({ classId, cls, canOverrideAge }: { classId: string; cls: AddChildClassInfo; canOverrideAge: boolean }) {
   const [open, setOpen] = useState(false)
   const router = useRouter()
 
@@ -27,6 +27,8 @@ export default function AddChildButton({ classId }: { classId: string }) {
       {open && (
         <AddChildModal
           classId={classId}
+          cls={cls}
+          canOverrideAge={canOverrideAge}
           onClose={() => setOpen(false)}
           onSuccess={() => router.refresh()}
         />

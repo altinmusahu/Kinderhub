@@ -1,11 +1,12 @@
 import { z } from "zod"
+import { externalReferenceSchema, externalReferenceUpdateSchema } from "@/lib/identifiers"
 
 export const createParentsSchema = z.object({
   family_id:       z.string().min(1, "Family is required"),
   firstname:       z.string().min(1, "Firstname is required"),
   lastname:        z.string().min(1, "Lastname is required"),
   date_of_birth:   z.string().date(),
-  personal_number: z.string().min(1, "Personal number is required"),
+  personal_number: externalReferenceSchema, // "External reference" — never an AHV number
   is_active:       z.boolean().default(true),
   phone_number:    z.string().min(1, "Phone number is required"),
   address:         z.string().default(""),
@@ -19,6 +20,13 @@ export const createParentsSchema = z.object({
 })
 
 export const updateParentsSchema = createParentsSchema.partial()
+
+// The routes take loosely-typed bodies; this checks the identifier field on both create and
+// update. Absent → undefined (leave unchanged on update).
+export const parentIdentifiersSchema = z.object({
+  // An absent field must stay absent, not become null (which would clear it).
+  personal_number: externalReferenceUpdateSchema,
+})
 
 export type CreateParentInput = z.infer<typeof createParentsSchema>
 export type UpdateParentInput = z.infer<typeof updateParentsSchema>

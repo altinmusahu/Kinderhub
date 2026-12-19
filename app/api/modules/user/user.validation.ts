@@ -23,7 +23,7 @@ export const updateUserSchema = z.object({
   lastname: z.string().min(1).optional(),
   email: z.email().optional(),
   phone_number: z.string().min(1).optional(),
-  personal_number: z.string().min(1).optional(),
+  personal_number: z.string().trim().max(32, "AHV/AVS number is too long").optional(), // AHV/AVS; "" clears it
   role_id: z.string().uuid().nullable().optional(),
   is_active: z.boolean().optional(),
   date_of_birth: z.string().min(1).optional(),

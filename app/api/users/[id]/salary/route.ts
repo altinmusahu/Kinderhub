@@ -5,15 +5,20 @@ import { UserService } from "@/app/api/modules/user/user.service"
 import { SalaryTrackingService } from "@/app/api/modules/salary_tracking/salary_tracking.service"
 import { createSalaryTrackingSchema } from "@/app/api/modules/salary_tracking/salary_tracking.validation"
 import { can } from "@/lib/permissions/can"
+import { canViewStaffPay } from "@/lib/permissions/payroll"
 import { ZodError } from "zod"
 
 type Params = { params: Promise<{ id: string }> }
 
 export async function GET(_req: NextRequest, { params }: Params) {
   try {
-    const { tenant_id } = await getTenant()
+    const session = await getTenant()
     const { id } = await params
-    await UserService.getById(id, tenant_id)
+
+    if (!(await canViewStaffPay(session, id))) {
+      return NextResponse.json({ error: "You don't have permission to view this staff member's salary" }, { status: 403 })
+    }
+    await UserService.getById(id, session.tenant_id)
 
     const history = await SalaryTrackingService.getByUser(id)
     return NextResponse.json(history)
@@ -37,7 +42,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const parsed = createSalaryTrackingSchema.parse(await req.json())
     const record = await SalaryTrackingService.create(id, parsed)
 
-    logActivity(session, "updated", "Salary", `${user.user.name} ${user.user.lastname}`)
+    logActivity(session, "updated", "Salary", `${user.user.name} ${user.user.lastname}`, { id })
     return NextResponse.json(record, { status: 201 })
   } catch (e) {
     if (e instanceof ZodError) return NextResponse.json({ error: e.issues[0]?.message ?? "Validation error" }, { status: 400 })
@@ -61,6 +66,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     if (!salaryId) return NextResponse.json({ error: "salaryId is required" }, { status: 400 })
 
     await SalaryTrackingService.delete(salaryId, id)
+    logActivity(session, "deleted", "Salary", undefined, { id })
     return new NextResponse(null, { status: 204 })
   } catch (e) {
     const status = e instanceof Error && e.message === "Unauthorized" ? 401

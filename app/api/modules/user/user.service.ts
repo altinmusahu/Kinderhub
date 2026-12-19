@@ -8,13 +8,39 @@ import { AddressService } from "../address/address.service"
 import { LeaveBalancesRepository } from "../leave_requests/leave_requests.repository"
 import { DEFAULT_ANNUAL_ENTITLEMENT_DAYS } from "../leave_requests/leave_requests.types"
 import { RolesRepository } from "../roles/roles.repository"
+import { maskAhv } from "@/lib/identifiers"
 
 const TENANT_ID = "8c0785e5-83cc-4fa3-9957-75ae61b50d37"
+
+/** Staff AHV/AVS number (stored in users.personal_number), masked unless the viewer may see it. */
+export function withAhvVisibility<T extends { personal_number?: string | null }>(user: T, canView: boolean): T {
+  if (canView || !user.personal_number) return user
+  return { ...user, personal_number: maskAhv(user.personal_number) }
+}
+
+/** Salary figures on a directory row, removed unless the viewer may see this person's pay. */
+export function withPayVisibility<T extends { salary: number | null; salary_symbol: string | null; salary_pay_period: string | null }>(row: T, canView: boolean): T {
+  return canView ? row : { ...row, salary: null, salary_symbol: null, salary_pay_period: null }
+}
+
+export function userByIdWithAhvVisibility(user: UserById, canView: boolean): UserById {
+  return canView ? user : { ...user, user: withAhvVisibility(user.user, false) }
+}
+
+/** Removes the current salary record unless the viewer may see this person's pay. */
+export function userByIdWithPayVisibility(user: UserById, canView: boolean): UserById {
+  return canView ? user : { ...user, salary: null }
+}
 
 export const UserService = {
   async getAll(tenantId: string): Promise<Omit<User, "password_hash">[]> {
     const users = await UserRepository.findAll(tenantId)
     return users.map(({ password_hash, ...u }) => u)
+  },
+
+  /** id → AHV/AVS number, for exports by someone with payroll authority. */
+  async getAhvNumbers(tenantId: string): Promise<Map<string, string | null>> {
+    return UserRepository.findPersonalNumbers(tenantId)
   },
 
   async getUsersWithWorkTrackingAndDepartment(tenantId: string): Promise<UserWithWorkTrackingAndDepartment[]> {

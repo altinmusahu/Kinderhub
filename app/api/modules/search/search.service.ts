@@ -11,7 +11,7 @@ export const SearchService = {
     }
     const [families, classes, kids] = await Promise.all([
       SearchRepository.searchFamilies(tenantId, query),
-      SearchRepository.searchClasses(query),
+      SearchRepository.searchClasses(tenantId, query),
       SearchRepository.searchKids(tenantId, query),
     ])
     return { families, classes, kids }

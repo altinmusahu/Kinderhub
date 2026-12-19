@@ -5,14 +5,18 @@ import { KidsService } from "@/app/api/modules/kids/kids.service"
 import { WaitlistService } from "@/app/api/modules/waitlist/waitlist.service"
 import { getTenant } from "@/lib/get-tenant"
 import type { Kids } from "@/app/api/modules/kids/kids.types"
+import { KidHealthService } from "@/app/api/modules/kid_health/kid_health.service"
+import { classHealthAccess } from "@/lib/permissions/kid-access"
 import type { ClassWithRelations } from "@/app/api/modules/classes/classes.types"
 import type { WaitlistEntry } from "@/app/api/modules/waitlist/waitlist.types"
 import ClassTabs from "./ClassTabs"
+import type { HealthState } from "./AllergyCard"
 import TakeAttendanceButton from "./TakeAttendanceButton"
 import MobileMenuButton from "@/app/components/dashboard/MobileMenuButton"
 import { KhTooltip } from "@/components/ui/KhTooltip"
 import { AccessDenied } from "@/app/components/dashboard/AccessDenied"
 import { can } from "@/lib/permissions/can"
+import { ClassEnrollmentService } from "@/app/api/modules/class_enrollment/class_enrollment.service"
 
 // ── KPI ring ─────────────────────────────────────────────────
 
@@ -82,7 +86,7 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ id
   // Step 2: fetch class — separate so we can distinguish not-found from other errors
   let cls: ClassWithRelations | null = null
   try {
-    cls = await ClassesService.getById(id)
+    cls = await ClassesService.getById(id, tenant_id)
   } catch {
     // DB or network error — cls stays null
   }
@@ -98,6 +102,7 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ id
   let canViewHub = false
   let canEditHub = false
   let canDeleteHub = false
+  let canEditClass = false
   if (cls) {
     const canView = await can(session, "classes", "view", id)
     if (!canView) return <AccessDenied />
@@ -112,6 +117,7 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ id
     canViewHub = await can(session, "hub", "view", id)
     canEditHub = await can(session, "hub", "edit", id)
     canDeleteHub = await can(session, "hub", "full", id)
+    canEditClass = await can(session, "classes", "edit", id)
   }
 
   if (!cls) {
@@ -136,13 +142,29 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ id
   // Step 3: fetch roster + waitlist in parallel (non-fatal)
   let roster: Kids[] = []
   let waitlist: WaitlistEntry[] = []
+  let overriddenKidIds: string[] = []
   try {
-    [roster, waitlist] = await Promise.all([
+    [roster, waitlist, overriddenKidIds] = await Promise.all([
       KidsService.getKidsByClassId(tenant_id, id),
       WaitlistService.getByClassId(tenant_id, id),
+      // Only decorates the roster — never let it hide the roster itself.
+      ClassEnrollmentService.getOverriddenKidIds(id, tenant_id).catch(() => [] as string[]),
     ])
   } catch (err) {
     console.error("[ClassDetailPage] failed to fetch roster/waitlist:", err)
+  }
+
+  // Step 4: health data (sensitive, nFADP) — "kid_health" permission for this class. The access-log
+  // rows are written before the data is returned; if that fails nothing is shown (fails closed).
+  let health: HealthState = { status: "no_access" }
+  if ((await classHealthAccess(session, id)).view) {
+    try {
+      const entries = await KidHealthService.getClassSummary({ tenantId: tenant_id, userId: session.sub }, id, "class_roster")
+      health = { status: "ok", entries }
+    } catch (err) {
+      console.error("[ClassDetailPage] health data not shown, access log/read failed:", err)
+      health = { status: "error" }
+    }
   }
 
   return (
@@ -222,6 +244,9 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ id
         canViewHub={canViewHub}
         canEditHub={canEditHub}
         canDeleteHub={canDeleteHub}
+        canEditClass={canEditClass}
+        overriddenKidIds={overriddenKidIds}
+        health={health}
       />
     </div>
   )

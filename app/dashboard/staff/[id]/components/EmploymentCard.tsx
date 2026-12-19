@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useTransition } from "react"
+import { useEffect, useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import type { UserById } from "./types"
 import { Field, SaveBar } from "./Field"
@@ -9,30 +9,44 @@ import { KhTooltip } from "@/components/ui/KhTooltip"
 import { permissionSummary } from "@/app/dashboard/settings/roles/PermissionMatrix"
 import type { RoleWithPermissions } from "@/app/api/modules/roles/roles.types"
 
-export function EmploymentCard({ user, userId }: { user: UserById; userId: string }) {
+// The role shown comes from the server (UserById.permission_role, joined in the same query as
+// the user). It used to be looked up in a separate client fetch of all roles, so the card said
+// "Not assigned" while that fetch was in flight or whenever it failed — even for an Admin.
+export function EmploymentCard({ user, userId, canManageRoles, editRequest = 0 }: {
+  user: UserById; userId: string; canManageRoles: boolean; editRequest?: number
+}) {
   const router = useRouter()
+  const cardRef = useRef<HTMLDivElement>(null)
   const [editing, setEditing] = useState(false)
   const [saving, startSave] = useTransition()
   const [error, setError] = useState("")
   const [showHistory, setShowHistory] = useState(false)
   const [roles, setRoles] = useState<RoleWithPermissions[]>([])
-  const [roleId, setRoleId] = useState(user.user.role_id ?? "")
-  const [canManageRoles, setCanManageRoles] = useState(false)
+  const [rolesError, setRolesError] = useState(false)
+  const [roleId, setRoleId] = useState(user.permission_role?.id ?? "")
 
+  // Role options are only needed to change the role.
   useEffect(() => {
-    Promise.all([
-      fetch("/api/roles").then(r => r.json()),
-      fetch("/api/auth/me").then(r => r.json()),
-    ]).then(([rolesData, me]) => {
-      const roleList: RoleWithPermissions[] = Array.isArray(rolesData) ? rolesData : []
-      setRoles(roleList)
-      const myRole = roleList.find(r => r.id === me?.role_id)
-      const mySettingsLevel = myRole?.permissions.find(p => p.resource === "settings")?.level ?? "none"
-      setCanManageRoles(mySettingsLevel === "full")
-    }).catch(() => {})
-  }, [])
+    if (!editing || !canManageRoles || roles.length > 0) return
+    fetch("/api/roles")
+      .then(r => { if (!r.ok) throw new Error(); return r.json() })
+      .then((data: RoleWithPermissions[]) => { setRoles(Array.isArray(data) ? data : []); setRolesError(false) })
+      .catch(() => setRolesError(true))
+  }, [editing, canManageRoles, roles.length])
 
-  const assignedRole = roles.find(r => r.id === user.user.role_id) ?? null
+  // "Assign role" on the missing-role banner opens this card in edit mode (state adjusted
+  // during render when the request counter changes; the scroll is the only effect).
+  const [handledRequest, setHandledRequest] = useState(editRequest)
+  if (editRequest !== handledRequest) {
+    setHandledRequest(editRequest)
+    setEditing(true)
+  }
+  useEffect(() => {
+    if (editRequest === 0) return
+    cardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+  }, [editRequest])
+
+  const assignedRole = user.permission_role
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -66,7 +80,7 @@ export function EmploymentCard({ user, userId }: { user: UserById; userId: strin
     <>
       {showHistory && <WorkHistoryModal userId={userId} onClose={() => setShowHistory(false)} />}
 
-      <div className="kh-card">
+      <div className="kh-card" ref={cardRef}>
         <div className="kh-card-header">
           <span className="kh-card-title">Employment</span>
           <div style={{ display: "flex", gap: 6 }}>
@@ -114,7 +128,7 @@ export function EmploymentCard({ user, userId }: { user: UserById; userId: strin
                       {assignedRole.name}
                     </span>
                   ) : (
-                    <span style={{ color: "var(--kh-ink-300)" }}>Not assigned</span>
+                    <span style={{ color: "#B07A1A", fontWeight: 500 }}>⚠ Not assigned</span>
                   )}
                 </div>
               </>
@@ -132,8 +146,8 @@ export function EmploymentCard({ user, userId }: { user: UserById; userId: strin
                     Permissions role
                   </label>
                   {canManageRoles ? (
-                    <select id="role_id" name="role_id" value={roleId} onChange={e => setRoleId(e.target.value)} style={inputStyle}>
-                      <option value="">Not assigned</option>
+                    <select id="role_id" name="role_id" value={roleId} onChange={e => setRoleId(e.target.value)} style={inputStyle} disabled={roles.length === 0 && !rolesError}>
+                      <option value="">{roles.length === 0 && !rolesError ? "Loading roles…" : "Not assigned"}</option>
                       {roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
                     </select>
                   ) : (
@@ -142,6 +156,9 @@ export function EmploymentCard({ user, userId }: { user: UserById; userId: strin
                     </span>
                   )}
                 </div>
+                {canManageRoles && rolesError && (
+                  <div style={{ padding: "0 0 6px", fontSize: 11.5, color: "#D2592F" }}>Couldn&apos;t load roles. Close and try again.</div>
+                )}
                 {canManageRoles && roleId && (
                   <div style={{ padding: "0 0 6px", fontSize: 11.5, color: "var(--kh-ink-400)" }}>
                     {permissionSummary(roles.find(r => r.id === roleId)?.permissions ?? [])}

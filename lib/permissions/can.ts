@@ -43,6 +43,26 @@ export async function getMyPermissionLevel(session: SessionPayload, resource: Re
   return getPermissionLevel(session, resource)
 }
 
+// Resources whose plain-string ownerCheckId is a class id (see ownership.ts).
+const CLASS_ID_RESOURCES: ResourceKey[] = ["classes", "attendance", "hub", "curriculum"]
+
+function referencedClassId(resource: ResourceKey, arg?: string | DocumentSubject | ClassScoped): string | null {
+  if (!arg) return null
+  if (typeof arg === "string") return CLASS_ID_RESOURCES.includes(resource) ? arg : null
+  return arg.class_id ?? null
+}
+
+async function classInTenant(session: SessionPayload, classId: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin
+    .from("classes")
+    .select("id")
+    .eq("id", classId)
+    .eq("tenant_id", session.tenant_id)
+    .maybeSingle()
+  if (error) throw new Error(error.message)
+  return !!data
+}
+
 export async function can(
   session: SessionPayload,
   resource: ResourceKey,
@@ -50,10 +70,14 @@ export async function can(
   ownerCheckId?: string | DocumentSubject | ClassScoped
 ): Promise<boolean> {
   const level = await getPermissionLevel(session, resource)
+  if (level === "none") return false
+
+  // A class from another tenant is never accessible, whatever the level: "full" skips the
+  // ownership check below, and every /api/classes/:id/* route authorizes through here.
+  const classId = referencedClassId(resource, ownerCheckId)
+  if (classId && !(await classInTenant(session, classId))) return false
 
   switch (level) {
-    case "none":
-      return false
     case "full":
       return true
     case "view":

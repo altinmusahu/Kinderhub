@@ -4,6 +4,7 @@ import { DateInput } from "@/components/ui/DateInput"
 import { useState } from "react"
 import { X } from "lucide-react"
 import { Spinner } from "@/components/ui/Spinner"
+import { AHV_HELPER_TEXT } from "@/lib/identifiers"
 
 type Props = {
   familyId: string
@@ -15,7 +16,7 @@ const FIELDS = [
   { label: "First name",        name: "firstname",       type: "text", required: true,  placeholder: "Jane"            },
   { label: "Last name",         name: "lastname",        type: "text", required: true,  placeholder: "Doe"             },
   { label: "Phone number",      name: "phone_number",    type: "tel",  required: false, placeholder: "+1 555 000 0000" },
-  { label: "Personal No. / ID", name: "personal_number", type: "text", required: false, placeholder: "ID number"       },
+  { label: "External reference", name: "personal_number", type: "text", required: false, placeholder: "Optional"      },
   { label: "Date of birth",     name: "date_of_birth",   type: "date", required: false, placeholder: ""                },
   { label: "Address",           name: "address",         type: "text", required: false, placeholder: "123 Main St"     },
 ] as const
@@ -117,8 +118,12 @@ export default function AddParentModal({ familyId, onClose, onSuccess }: Props) 
                       onChange={handleChange}
                       placeholder={placeholder}
                       required={required}
+                      maxLength={name === "personal_number" ? 50 : undefined}
                       style={inputStyle}
                     />
+                  )}
+                  {name === "personal_number" && (
+                    <span style={{ fontSize: 11, color: "var(--kh-ink-400)" }}>{AHV_HELPER_TEXT}</span>
                   )}
                 </div>
               ))}

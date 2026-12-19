@@ -27,6 +27,9 @@ type RawRow = {
   check_out_to: string | null
   back_up_check_out_to: string | null
   pickup_note: string | null
+  picked_up_by_type: string | null
+  picked_up_by_id: string | null
+  picked_up_by_name: string | null
   status: string | null
   absent_reason: string | null
   tenant_id: string
@@ -59,6 +62,9 @@ function toDetails(row: RawRow): KidAttendanceWithDetails {
     check_out_to: row.check_out_to,
     back_up_check_out_to: row.back_up_check_out_to,
     pickup_note: row.pickup_note,
+    picked_up_by_type: (row.picked_up_by_type ?? null) as KidAttendanceWithDetails["picked_up_by_type"],
+    picked_up_by_id: row.picked_up_by_id ?? null,
+    picked_up_by_name: row.picked_up_by_name ?? null,
     status: row.status as KidAttendanceWithDetails["status"],
     absent_reason: row.absent_reason,
     tenant_id: row.tenant_id,
@@ -66,11 +72,23 @@ function toDetails(row: RawRow): KidAttendanceWithDetails {
     kid_name: kid ? `${kid.firstname} ${kid.lastname}` : null,
     checked_in_by_name: inUser ? `${inUser.name} ${inUser.lastname}` : null,
     checked_out_by_name: outUser ? `${outUser.name} ${outUser.lastname}` : null,
-    check_out_to_name: parent ? `${parent.firstname} ${parent.lastname}` : null,
+    check_out_to_name: row.picked_up_by_name ?? (parent ? `${parent.firstname} ${parent.lastname}` : null),
   }
 }
 
 export const KidAttendanceRepository = {
+  async findByKid(tenantId: string, kidId: string, limit = 60): Promise<KidAttendanceWithDetails[]> {
+    const { data, error } = await supabaseAdmin
+      .from("kid_attendance")
+      .select(SELECT_WITH_DETAILS)
+      .eq("tenant_id", tenantId)
+      .eq("kid_id", kidId)
+      .order("date", { ascending: false })
+      .limit(limit)
+    if (error) throw new Error(error.message)
+    return ((data ?? []) as unknown as RawRow[]).map(toDetails)
+  },
+
   async findByClassAndDate(tenantId: string, classId: string, date: string): Promise<KidAttendanceWithDetails[]> {
     const { data, error } = await supabaseAdmin
       .from("kid_attendance")
@@ -110,8 +128,12 @@ export const KidAttendanceRepository = {
       payload = {
         check_out: now,
         checked_out_by: input.performed_by,
-        check_out_to: input.check_out_to ?? null,
-        back_up_check_out_to: input.back_up_check_out_to ?? null,
+        // Guardians also fill check_out_to (parents FK) so existing filters/exports keep working.
+        check_out_to: input.picked_up_by?.type === "guardian" ? input.picked_up_by.id : null,
+        back_up_check_out_to: null,
+        picked_up_by_type: input.picked_up_by?.type ?? null,
+        picked_up_by_id: input.picked_up_by?.id ?? null,
+        picked_up_by_name: input.picked_up_by?.name ?? null,
         pickup_note: input.pickup_note ?? null,
         status: "out",
       }

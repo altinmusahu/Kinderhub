@@ -1,13 +1,14 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Check, X } from "lucide-react"
+import { Ban, Check, X } from "lucide-react"
 import type { KidAttendanceWithDetails } from "@/app/api/modules/kid_attendance/kid_attendance.types"
 import { notifyAttendanceUpdated } from "@/lib/attendance-events"
 import { Spinner } from "@/components/ui/Spinner"
 import { formatDateWithWeekday, formatTime, initialsFromName } from "@/components/ui/helper"
 
-type Parent = { id: string; firstname: string; lastname: string }
+type PickupOption = { type: "guardian" | "authorised_pickup"; id: string; name: string; relation: string | null; phone: string | null; photo_url: string | null; id_check_note: string | null }
+type Restriction = { id: string; person_name: string; note: string | null }
 
 const STATUS_TONE: Record<string, { bg: string; color: string; label: string }> = {
   in: { bg: "var(--kh-sage-bg)", color: "var(--kh-sage-d)", label: "Checked in" },
@@ -29,43 +30,40 @@ function CheckoutDetail({
   onSaved: (row: KidAttendanceWithDetails) => void
   onToast: (message: string) => void
 }) {
-  const [parents, setParents] = useState<Parent[]>([])
-  const [checkOutTo, setCheckOutTo] = useState("")
-  const [backup, setBackup] = useState("")
+  const [options, setOptions] = useState<PickupOption[] | null>(null)
+  const [restrictions, setRestrictions] = useState<Restriction[]>([])
+  const [picked, setPicked] = useState<string>("")
   const [note, setNote] = useState("")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
 
   useEffect(() => {
-    fetch(`/api/kids/${classId}/kids/${kidId}/parents`)
-      .then((r) => r.json())
-      .then((d: Parent[]) => setParents(Array.isArray(d) ? d : []))
-      .catch(() => setParents([]))
+    fetch(`/api/classes/${classId}/attendance/pickup-options?kid_id=${kidId}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d: { options: PickupOption[]; restrictions: Restriction[] }) => { setOptions(d.options ?? []); setRestrictions(d.restrictions ?? []) })
+      .catch(() => { setOptions([]); setError("Couldn't load who may pick up this child.") })
   }, [classId, kidId])
 
   const today = new Date().toISOString().split("T")[0]
+  const choice = options?.find((o) => `${o.type}:${o.id}` === picked) ?? null
 
   async function save() {
+    if (!choice) { setError("Select who is picking the child up."); return }
     setSaving(true)
     setError("")
     try {
       const res = await fetch(`/api/classes/${classId}/attendance/${today}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kid_id: kidId,
-          action: "check_out",
-          check_out_to: checkOutTo || null,
-          back_up_check_out_to: backup.trim() || null,
-          pickup_note: note.trim() || null,
-        }),
+        body: JSON.stringify({ kid_id: kidId, action: "check_out", picked_up_by: { type: choice.type, id: choice.id }, pickup_note: note.trim() || null }),
       })
       if (res.ok) {
         onSaved(await res.json())
-        onToast(`${kidName} was checked out.`)
+        onToast(`${kidName} was picked up by ${choice.name}.`)
         notifyAttendanceUpdated(classId)
       } else {
-        setError("Failed to save check-out. Please try again.")
+        const j = await res.json().catch(() => ({}))
+        setError(j.error ?? "Failed to save check-out. Please try again.")
       }
     } catch {
       setError("Network error. Please try again.")
@@ -74,27 +72,60 @@ function CheckoutDetail({
     }
   }
 
+  const label = { fontSize: 10.5, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em", marginBottom: 6 } as const
+
   return (
-    <div style={{ marginLeft: 37, marginTop: 8, padding: "10px 12px", background: "var(--kh-bg)", border: "1px solid var(--kh-ink-100)", borderRadius: 11, display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-        <div>
-          <div style={{ fontSize: 10.5, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em", marginBottom: 4 }}>Released to</div>
-          <select value={checkOutTo} onChange={(e) => setCheckOutTo(e.target.value)} style={{ width: "100%", border: "1px solid var(--kh-border)", borderRadius: 9, padding: "7px 9px", fontSize: 12.5, background: "var(--kh-surface)" }}>
-            <option value="">— Select parent —</option>
-            {parents.map((p) => <option key={p.id} value={p.id}>{p.firstname} {p.lastname}</option>)}
-          </select>
+    <div style={{ marginLeft: 37, marginTop: 8, padding: "10px 12px", background: "var(--kh-bg)", border: "1px solid var(--kh-ink-100)", borderRadius: 11, display: "flex", flexDirection: "column", gap: 10 }}>
+      {restrictions.length > 0 && (
+        <div role="alert" style={{ padding: "9px 11px", borderRadius: 9, background: "#FDE2E2", border: "1px solid #F5A3A3", color: "#B42318", fontSize: 12.5 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 700 }}><Ban size={13} /> Pickup restriction</div>
+          {restrictions.map((r) => (
+            <div key={r.id} style={{ marginTop: 3 }}>Do not release to <strong>{r.person_name}</strong>{r.note ? ` — ${r.note}` : ""}</div>
+          ))}
         </div>
-        <div>
-          <div style={{ fontSize: 10.5, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em", marginBottom: 4 }}>Backup person (if not listed)</div>
-          <input value={backup} onChange={(e) => setBackup(e.target.value)} placeholder="Name of backup pickup…" style={{ width: "100%", border: "1px solid var(--kh-border)", borderRadius: 9, padding: "7px 9px", fontSize: 12.5, background: "var(--kh-surface)", outline: "none", boxSizing: "border-box" }} />
-        </div>
+      )}
+      <div>
+        <div style={label}>Picked up by</div>
+        {options === null ? (
+          <Spinner size="sm" />
+        ) : options.length === 0 ? (
+          <div style={{ fontSize: 12.5, color: "#B42318" }}>
+            Nobody is authorised to pick up {kidName}. Add an authorised pickup on the child&apos;s profile before checking out.
+          </div>
+        ) : (
+          <div role="radiogroup" aria-label="Picked up by" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 8 }}>
+            {options.map((o) => {
+              const key = `${o.type}:${o.id}`
+              const on = picked === key
+              return (
+                <button key={key} type="button" role="radio" aria-checked={on} onClick={() => setPicked(key)}
+                  style={{ display: "flex", alignItems: "center", gap: 9, textAlign: "left", padding: "8px 10px", borderRadius: 10, cursor: "pointer",
+                    border: `1.5px solid ${on ? "var(--kh-peach)" : "var(--kh-border)"}`, background: on ? "var(--kh-peach-bg)" : "var(--kh-surface)" }}>
+                  {o.photo_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL from a private bucket
+                    <img src={o.photo_url} alt={`Photo of ${o.name}`} width={40} height={40} style={{ width: 40, height: 40, borderRadius: 9, objectFit: "cover", flexShrink: 0 }} />
+                  ) : (
+                    <span style={{ width: 40, height: 40, borderRadius: 9, background: "var(--kh-ink-50)", color: "var(--kh-ink-500)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>
+                      {initialsFromName(o.name)}
+                    </span>
+                  )}
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "var(--kh-ink-900)" }}>{o.name}</span>
+                    <span style={{ display: "block", fontSize: 11, color: "var(--kh-ink-500)" }}>{[o.relation, o.phone].filter(Boolean).join(" · ")}</span>
+                    {o.id_check_note && <span style={{ display: "block", fontSize: 11, color: "#B07A1A" }}>ID check: {o.id_check_note}</span>}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
       <div>
-        <div style={{ fontSize: 10.5, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em", marginBottom: 4 }}>Pickup note</div>
-        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional note…" style={{ width: "100%", border: "1px solid var(--kh-border)", borderRadius: 9, padding: "7px 9px", fontSize: 12.5, background: "var(--kh-surface)", outline: "none", boxSizing: "border-box" }} />
+        <div style={label}>Pickup note</div>
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional note…" maxLength={500} style={{ width: "100%", border: "1px solid var(--kh-border)", borderRadius: 9, padding: "7px 9px", fontSize: 12.5, background: "var(--kh-surface)", outline: "none", boxSizing: "border-box" }} />
       </div>
       {error && <span style={{ fontSize: 11.5, color: "#C0392B" }}>{error}</span>}
-      <button onClick={save} disabled={saving} style={{ alignSelf: "flex-start", fontSize: 12, fontWeight: 600, padding: "6px 14px", border: "none", borderRadius: 8, background: "var(--kh-peach)", color: "#fff", cursor: saving ? "not-allowed" : "pointer", opacity: saving ? 0.6 : 1 }}>
+      <button onClick={save} disabled={saving || !choice} style={{ alignSelf: "flex-start", fontSize: 12, fontWeight: 600, padding: "6px 14px", border: "none", borderRadius: 8, background: choice ? "var(--kh-peach)" : "var(--kh-ink-200)", color: "#fff", cursor: saving || !choice ? "not-allowed" : "pointer", opacity: saving ? 0.6 : 1 }}>
         {saving ? "Saving…" : "Confirm check-out"}
       </button>
     </div>
@@ -136,6 +167,8 @@ export default function TakeAttendanceModal({
   }
 
   async function quickAction(kidId: string, kidName: string, action: "check_in" | "check_out") {
+    // Check-out is only saved once someone is chosen from the authorised list.
+    if (action === "check_out") { setExpandedKidId(kidId); return }
     setPendingKidId(kidId)
     try {
       const res = await fetch(`/api/classes/${classId}/attendance/${today}`, {
@@ -145,12 +178,8 @@ export default function TakeAttendanceModal({
       })
       if (res.ok) {
         const row: KidAttendanceWithDetails = await res.json()
-        if (action === "check_out") {
-          setExpandedKidId(kidId)
-        } else {
-          setToast(`${kidName} was checked in.`)
-          notifyAttendanceUpdated(classId)
-        }
+        setToast(`${kidName} was checked in.`)
+        notifyAttendanceUpdated(classId)
         updateRow(kidId, row)
       }
     } finally {
@@ -247,6 +276,9 @@ export default function TakeAttendanceModal({
                     </span>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 13, fontWeight: 600, color: "var(--kh-ink-900)" }}>{r.kid_name}</div>
+                      {r.status === "out" && r.check_out_to_name && (
+                        <div style={{ fontSize: 11.5, color: "var(--kh-ink-500)" }}>Picked up by {r.check_out_to_name}</div>
+                      )}
                     </div>
                     {time && <span style={{ fontFamily: "var(--kh-font-mono)", fontSize: 11.5, color: "var(--kh-ink-500)" }}>{time}</span>}
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 500, color: tone.color, background: tone.bg, borderRadius: 999, padding: "2px 8px" }}>
@@ -271,7 +303,7 @@ export default function TakeAttendanceModal({
                     )}
                   </div>
 
-                  {!readOnly && (r.status === "out" || expandedKidId === r.kid_id) && r.status !== "pending" && (
+                  {!readOnly && expandedKidId === r.kid_id && r.status !== "pending" && (
                     <CheckoutDetail classId={classId} kidId={r.kid_id} kidName={r.kid_name ?? "Child"} onSaved={(row) => { updateRow(r.kid_id, row); setExpandedKidId(null) }} onToast={setToast} />
                   )}
                 </div>
