@@ -5,6 +5,8 @@ import type { ParentActionPurpose } from "@/app/api/modules/parent_action_tokens
 import type { ParentActionToken } from "@/app/api/modules/parent_action_tokens/parent_action_tokens.types"
 import { LinkUnavailable } from "./LinkUnavailable"
 import { IncidentAckPage } from "./IncidentAckPage"
+import { ConsentService } from "@/app/api/modules/kid_consents/kid_consents.service"
+import { ConsentForm } from "./ConsentForm"
 import { ContractSignPage } from "./ContractSignPage"
 
 // Public: a parent opens a link from an email. No login; the token is the credential.
@@ -19,8 +21,12 @@ export const metadata: Metadata = {
 
 type PurposePage = (props: { token: string; record: ParentActionToken }) => ReactNode | Promise<ReactNode>
 
-/** One page per purpose. Consent comes in a later task. */
+/** One page per purpose. */
 const PURPOSE_PAGES: Partial<Record<ParentActionPurpose, PurposePage>> = {
+  consent: async ({ token, record }) => {
+    const view = await ConsentService.parentView(record).catch(() => null)
+    return view ? <ConsentForm {...view} token={token} /> : <LinkUnavailable />
+  },
   incident_ack: ({ token }) => <IncidentAckPage token={token} />,
   contract_sign: ({ token }) => <ContractSignPage token={token} />,
 }

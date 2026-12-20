@@ -66,6 +66,9 @@ export type ActivityEntity =
   // Subsidies: programmes and a child's decisions (activities name the child, never amounts).
   | "Subsidy programme"
   | "Child subsidy"
+  | "Child consent"
+  | "Class post"
+  | "Class event"
 
 // `ref.id` is the id of the record the activity is about (the kid, parent, document…). It is
 // what lets a detail page list only its own activity (ActivitiesService.getForEntities); rows
@@ -74,7 +77,7 @@ export type ActivityEntity =
 // to `action` above, e.g. "signed" for a finer verb); `metadata` is small structured detail stored
 // in activities.metadata. Never sensitive data (health, child protection, payroll) — D6.
 export async function logActivity(
-  session: SessionPayload,
+  session: SessionPayload | { tenant_id: string; actor: "guardian" },
   action: ActivityAction,
   entity: ActivityEntity,
   entityName?: string,
@@ -85,21 +88,23 @@ export async function logActivity(
     // Invalid extras are dropped, never the activity row itself.
     const checked = activityExtraSchema.safeParse(extra ?? {})
     const parsedExtra = checked.success ? checked.data : {}
-    // Resolve the executor's full name from the users table
-    const { data } = await supabaseAdmin
-      .from("users")
-      .select("name, lastname")
-      .eq("tenant_id", session.tenant_id)
-      .eq("id", session.sub)
-      .single()
-
-    const fullName = data ? `${data.name} ${data.lastname}` : session.email
+    // Guardian identity belongs to the consent record. executor_id references staff only.
+    let fullName = "a guardian"
+    if ("sub" in session) {
+      const { data } = await supabaseAdmin
+        .from("users")
+        .select("name, lastname")
+        .eq("tenant_id", session.tenant_id)
+        .eq("id", session.sub)
+        .single()
+      fullName = data ? `${data.name} ${data.lastname}` : session.email
+    }
     const date = formatDate(new Date())
     const subject = entityName ? `${entity} "${entityName}"` : entity
     const activity = `${subject} was ${action} by ${fullName} on ${date}`
 
     await ActivitiesService.create({
-      executor_id: session.sub,
+      executor_id: "sub" in session ? session.sub : null,
       activity,
       tenant_id: session.tenant_id,
       entity_type: entity,

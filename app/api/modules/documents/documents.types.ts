@@ -1,5 +1,5 @@
 /** documents.category (text, validated with Zod). Null = uncategorised. */
-export const DOCUMENT_CATEGORIES = ["custody", "id", "medical", "contract", "other"] as const
+export const DOCUMENT_CATEGORIES = ["custody", "id", "medical", "contract", "consent", "other"] as const
 export type DocumentCategory = typeof DOCUMENT_CATEGORIES[number]
 
 /**

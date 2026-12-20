@@ -542,6 +542,7 @@ Per-employee, per-year annual leave entitlement. One row per `(user_id, year, le
 | `tenant_id` | `uuid` |  |
 | `author_id` | `uuid` |  |
 | `post_type` | `text` |  |
+| `tagged_kid_ids` | `uuid[]` | Defaults to empty. Tags require current class membership and in-app photo permission. |
 | `body` | `text` |  |
 | `created_at` | `timestamptz` |  |
 
@@ -572,6 +573,7 @@ Per-employee, per-year annual leave entitlement. One row per `(user_id, year, le
 | `starts_at` | `timestamptz` |  |
 | `ends_at` | `timestamptz` |  Nullable |
 | `created_at` | `timestamptz` |  |
+| `requires_consent_purpose` | `text` | Optional purpose key. The hub warns about missing grants. |
 
 ## Table `class_curriculum`
 
@@ -813,7 +815,7 @@ Not health data: readable by anyone who can see the child, editable with `famili
 
 ## Schema cleanup (19 Dec 2026, `20261219130000`–`130600`)
 
-- **`documents.category`** `text` null: `custody | id | medical | contract | other` (Zod). "Custody file uploaded" is derived (`lib/custody.ts`): a guardian is covered by a `custody` document attached to them, or to their family with no `parent_id`. `parents.has_legal_custody_file_uploaded` is no longer read or written.
+- **`documents.category`** `text` null: `custody | id | medical | contract | consent | other` (Zod). "Custody file uploaded" is derived (`lib/custody.ts`): a guardian is covered by a `custody` document attached to them, or to their family with no `parent_id`. `parents.has_legal_custody_file_uploaded` is no longer read or written.
 - **No defaults on tenant / FK ids**: removed from `documents.tenant_id` (was a fixed tenant), `locations.tenant_id`, `work_tracking.tenant_id / user_id / department_id / responsible_user_id` (were `gen_random_uuid()`). `locations.house_number / postal_code` default to real `NULL` (was the text `'NULL'`).
 - **`tenant_id → tenants(id)`** added on the tenant tables whose values were all valid (`20261219130400`); `roles` / `role_permissions` cascade (signup rollback), the rest block deleting a tenant with data. `work_tracking` was skipped (rows with made-up tenant ids); `20261220100100_work_tracking_repair_and_tenant_fk.sql` repairs those rows and adds its FK. `activities` gets its FK in `20261220100000_activities_tenant_fk.sql`.
 - **`billing.tenant_id`, `family_checklist_progress.tenant_id`** added (NOT NULL, FK), filled from the family / child; every query filters on them.
@@ -1104,3 +1106,13 @@ Personal payroll views, edits and exports go through `SensitiveAccessService.rec
 - Approval archives a German PDF in the existing private `documents` bucket. Metadata uses `entity_type = 'payslip'` without a general document subject. French and Italian copies use the same snapshot. Only authenticated downloads are available.
 - The annual CSV provides salary-certificate inputs from approved runs, with signed components, gross and net amounts. It is a working file for review.
 - The payment export creates a domestic CHF `pain.001.001.09` salary batch for positive net amounts. Enter ordinary CH or LI IBANs at download time. The application does not persist the accounts or transmit payment instructions to a bank. Repeated downloads keep the same run and transfer identifiers. Verify the file with the bank before use.
+
+## Child consents
+
+The migrations dated 20261220230000 through 20261220230200 add consent collection. Each tenant has a `tenant_settings` row keyed by `consent.purposes`. Its JSON array retains every version of each of eight purposes, with text in English, German, French, Italian and Albanian. A settings editor publishes a new version from a child's Consents tab. This changes the wording for the whole tenant. Existing decisions remain in history.
+
+### Table `kid_consents`
+
+Each decision has a UUID `id`, `tenant_id`, `kid_id`, `purpose_key`, `purpose_version`, `language`, `status` (granted, denied or withdrawn), `given_by_parent_id`, `method` (paper, link or contract), optional `document_id`, `created_at` and an identity `sequence_no` for ties. Inserts validate the guardian, current wording and any linked consent scan for the same child. Updates and deletes are blocked. The `current_kid_consents` view selects the latest decision per tenant, child and purpose. Only grants at the current version count.
+
+`record_parent_consents` consumes a verified single-use parent link and inserts decisions in one transaction, including the signature for contract links. Staff can record paper choices with family edit access. Attaching a scan also requires document edit access. Class viewers can print an internal matrix. The separate parent contact list requires hub edit access and family visibility. It includes only the contact details of the current guardian who granted sharing.

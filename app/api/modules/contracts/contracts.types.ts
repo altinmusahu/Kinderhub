@@ -89,6 +89,7 @@ export type ContractView = ContractWithRelations & {
 
 /** What a guardian sees on /p/<token>. */
 export type ContractParentView = {
+  purposes: import("@/lib/consent").Purpose[]
   kita_name: string | null
   contract_number: string
   kid_name: string

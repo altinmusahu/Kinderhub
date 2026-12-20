@@ -1,6 +1,6 @@
 export type Activities = {
   id: string
-  executor_id: string
+  executor_id: string | null
   executor_name: string
   executor_lastname: string
   activity: string
@@ -13,7 +13,7 @@ export type Activities = {
 }
 
 export type CreateActivitiesDto = {
-  executor_id: string
+  executor_id: string | null
   activity: string
   tenant_id: string
   entity_type?: string | null

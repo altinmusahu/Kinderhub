@@ -1,3 +1,4 @@
+import { decisionsSchema, languageSchema } from "../kid_consents/kid_consents.validation"
 import { z } from "zod"
 import { bookingDaysSchema } from "../kid_bookings/kid_bookings.validation"
 
@@ -37,7 +38,10 @@ export const enrollmentContractSchema = z.object({
 /** A guardian signing on /p/<token>: typed full name + explicit agreement. */
 export const signContractSchema = z.object({
   token: z.string().min(20).max(200),
-  signed_name: z.string().trim().min(2, "Type your full name").max(120, "Too long"),
+  signed_name: z.string().trim().min(2, "Type your full name").max(120, "Too long")
+    .refine(s => !/756(?:[.\s-]*\d){10}/.test(s), "Do not enter AHV/AVS numbers."),
+  decisions: decisionsSchema.optional(),
+  language: languageSchema.default("en"),
   agree: z.literal(true, { message: "Please confirm that you agree" }),
 })
 

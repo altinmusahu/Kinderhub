@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
+import { DEFAULT_PURPOSES } from "@/lib/consent"
 import { ZodError } from "zod"
 import { fakeSupabase } from "../security/fake-supabase"
 
@@ -78,6 +79,7 @@ describe("TenantSettingsService.getAll", () => {
       { id: "s2", tenant_id: T1, key: "retired_key", value: 1, updated_by: null, updated_at: "x" },
     )
     expect(await TenantSettingsService.getAll(T1)).toEqual({
+      "consent.purposes": DEFAULT_PURPOSES,
       parent_links: { ttl_hours: 72 },
       notifications: { email_enabled: true },
       "enrollment.priority_weights": { sibling_enrolled: 30, employer_partner: 20, per_month_waiting: 2, max_waiting_months: 24, per_10_percent_care: 1 },

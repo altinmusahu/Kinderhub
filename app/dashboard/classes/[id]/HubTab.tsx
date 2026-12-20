@@ -5,6 +5,8 @@ import { Pencil, Pin, Plus, Trash2, X, Check } from "lucide-react"
 import type { ClassHubPostWithAuthor } from "@/app/api/modules/class_hub_posts/class_hub_posts.types"
 import type { ClassRule } from "@/app/api/modules/class_rules/class_rules.types"
 import type { ClassEvent } from "@/app/api/modules/class_events/class_events.types"
+import { consentChecks, PURPOSE_LABELS, type PurposeKey } from "@/lib/consent"
+import { KidAvatar, useMatrix } from "./ClassConsents"
 import { Spinner } from "@/components/ui/Spinner"
 import { formatTime, timeAgo } from "@/components/ui/helper"
 
@@ -17,7 +19,46 @@ const POST_TONE: Record<string, { bg: string; color: string }> = {
   Rule: { bg: "var(--kh-peach-bg)", color: "var(--kh-peach-d)" },
 }
 
+function PhotoTags({ selected, change }: { selected: string[]; change: (ids: string[]) => void }) {
+  const matrix = useMatrix()
+  return (
+    <details className="my-2 text-xs">
+      <summary className="cursor-pointer font-medium">Tag children in photos ({selected.length})</summary>
+      {!matrix && <p className="mt-2">Photo permissions unavailable.</p>}
+      <div className="mt-2 flex max-h-56 flex-wrap gap-2 overflow-y-auto">
+        {matrix?.kids.map(k => {
+          const permitted = k.states.photos_internal_app === "granted"
+          const checked = selected.includes(k.id)
+          return (
+            <label key={k.id} className="flex items-center gap-3 rounded-lg border border-[var(--kh-border)] p-2">
+              <input type="checkbox" checked={checked} disabled={!permitted && !checked}
+                onChange={() => change(checked ? selected.filter(id => id !== k.id) : [...selected, k.id])} />
+              <KidAvatar name={k.name} kidId={k.id} size={23} />
+              {k.name}{!permitted && <span className="text-red-800">No photo</span>}
+            </label>
+          )
+        })}
+      </div>
+    </details>
+  )
+}
+
+function EventConsent({ purpose }: { purpose: PurposeKey }) {
+  const matrix = useMatrix()
+  const missing = matrix && consentChecks(matrix).missing(purpose)
+  return (
+    <div role="status" className="mt-2 text-xs">
+      <strong>{PURPOSE_LABELS[purpose]}</strong>
+      {!missing ? <p>Unable to verify consent.</p> : missing.length ?
+        <p className="mt-1 rounded-lg bg-amber-50 p-2 text-amber-950">Missing consent for {missing.join(", ")}.</p> :
+        <p className="text-[var(--kh-sage-d)]">Everyone has consent.</p>}
+    </div>
+  )
+}
+
 function Composer({ classId, onPosted }: { classId: string; onPosted: (p: ClassHubPostWithAuthor) => void }) {
+  const [tags, setTags] = useState<string[]>([])
+  const [error, setError] = useState("")
   const [type, setType] = useState<typeof POST_TYPES[number]>("Daily note")
   const [body, setBody] = useState("")
   const [saving, setSaving] = useState(false)
@@ -25,17 +66,23 @@ function Composer({ classId, onPosted }: { classId: string; onPosted: (p: ClassH
   async function submit() {
     if (!body.trim()) return
     setSaving(true)
+    setError("")
     try {
       const res = await fetch(`/api/classes/${classId}/hub/posts`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ post_type: type, body: body.trim() }),
+        body: JSON.stringify({ post_type: type, body: body.trim(), tagged_kid_ids: tags }),
       })
       if (res.ok) {
         const post: ClassHubPostWithAuthor = await res.json()
         onPosted(post)
         setBody("")
+        setTags([])
+      } else {
+        setError((await res.json().catch(() => null))?.error ?? "Could not post.")
       }
+    } catch {
+      setError("Could not post. Please try again.")
     } finally {
       setSaving(false)
     }
@@ -50,6 +97,8 @@ function Composer({ classId, onPosted }: { classId: string; onPosted: (p: ClassH
         rows={2}
         style={{ width: "100%", border: "1px solid var(--kh-border)", borderRadius: 10, padding: "10px 12px", fontSize: 13, resize: "vertical", outline: "none", fontFamily: "inherit" }}
       />
+      <PhotoTags selected={tags} change={setTags} />
+      {error && <p role="alert" className="text-xs text-red-800">{error}</p>}
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
         {POST_TYPES.map((t) => (
           <button
@@ -91,6 +140,9 @@ function PostCard({
 }) {
   const [editing, setEditing] = useState(false)
   const [body, setBody] = useState(post.body)
+  const [tags, setTags] = useState(post.tagged_kid_ids)
+  const matrix = useMatrix()
+  const tagged = matrix?.kids.filter(k => k.states.photos_internal_app === "granted" && post.tagged_kid_ids.includes(k.id))
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState("")
@@ -105,7 +157,7 @@ function PostCard({
       const res = await fetch(`/api/classes/${classId}/hub/posts/${post.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body: body.trim() }),
+        body: JSON.stringify({ body: body.trim(), tagged_kid_ids: tags }),
       })
       if (res.ok) {
         const updated: ClassHubPostWithAuthor = await res.json()
@@ -167,8 +219,9 @@ function PostCard({
             rows={2}
             style={{ width: "100%", border: "1px solid var(--kh-border)", borderRadius: 10, padding: "10px 12px", fontSize: 13, resize: "vertical", outline: "none", fontFamily: "inherit" }}
           />
+          <PhotoTags selected={tags} change={setTags} />
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-            <button onClick={() => { setEditing(false); setBody(post.body); setError("") }} style={{ fontSize: 12, padding: "5px 10px", border: "1px solid var(--kh-border)", borderRadius: 7, background: "none", cursor: "pointer", color: "var(--kh-ink-600)", display: "inline-flex", alignItems: "center", gap: 5 }}>
+            <button onClick={() => { setEditing(false); setBody(post.body); setTags(post.tagged_kid_ids); setError("") }} style={{ fontSize: 12, padding: "5px 10px", border: "1px solid var(--kh-border)", borderRadius: 7, background: "none", cursor: "pointer", color: "var(--kh-ink-600)", display: "inline-flex", alignItems: "center", gap: 5 }}>
               <X size={12} /> Cancel
             </button>
             <button onClick={saveEdit} disabled={saving || !body.trim()} style={{ fontSize: 12, fontWeight: 600, padding: "5px 12px", border: "none", borderRadius: 7, background: "var(--kh-peach)", color: "#fff", cursor: saving ? "not-allowed" : "pointer", opacity: saving ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: 5 }}>
@@ -177,7 +230,9 @@ function PostCard({
           </div>
         </div>
       ) : (
-        <div style={{ fontSize: 13, color: "var(--kh-ink-800)", lineHeight: 1.6, marginTop: 9 }}>{post.body}</div>
+        <div style={{ fontSize: 13, color: "var(--kh-ink-800)", lineHeight: 1.6, marginTop: 9 }}>{post.body}
+          {!!tagged?.length && <p className="mt-2 text-xs text-[var(--kh-ink-600)]">Tagged · {tagged.map(k => k.name).join(", ")}</p>}
+        </div>
       )}
 
       {error && <div style={{ fontSize: 11.5, color: "#C0392B", marginTop: 6 }}>{error}</div>}
@@ -231,6 +286,8 @@ function AddRuleRow({ classId, onAdded }: { classId: string; onAdded: (r: ClassR
 function AddEventForm({ classId, onAdded }: { classId: string; onAdded: (e: ClassEvent) => void }) {
   const [title, setTitle] = useState("")
   const [location, setLocation] = useState("")
+  const matrix = useMatrix()
+  const [purpose, setPurpose] = useState<PurposeKey | "">("")
   const [startsAt, setStartsAt] = useState("")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
@@ -243,7 +300,7 @@ function AddEventForm({ classId, onAdded }: { classId: string; onAdded: (e: Clas
       const res = await fetch(`/api/classes/${classId}/hub/events`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: title.trim(), location: location.trim() || null, starts_at: new Date(startsAt).toISOString() }),
+        body: JSON.stringify({ title: title.trim(), location: location.trim() || null, starts_at: new Date(startsAt).toISOString(), requires_consent_purpose: purpose || null }),
       })
       if (res.ok) {
         const event: ClassEvent = await res.json()
@@ -251,6 +308,7 @@ function AddEventForm({ classId, onAdded }: { classId: string; onAdded: (e: Clas
         setTitle("")
         setLocation("")
         setStartsAt("")
+        setPurpose("")
       } else {
         const j = await res.json().catch(() => ({}))
         setError(j.error ?? "Failed to add event.")
@@ -269,6 +327,13 @@ function AddEventForm({ classId, onAdded }: { classId: string; onAdded: (e: Clas
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" style={{ border: "1px solid var(--kh-border)", borderRadius: 8, padding: "8px 10px", fontSize: 12.5, outline: "none" }} />
         <input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} style={{ border: "1px solid var(--kh-border)", borderRadius: 8, padding: "8px 10px", fontSize: 12.5, outline: "none" }} />
         <input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Location (optional)" style={{ border: "1px solid var(--kh-border)", borderRadius: 8, padding: "8px 10px", fontSize: 12.5, outline: "none" }} />
+        <label className="text-xs">Required consent
+          <select className="kh-input mt-1" value={purpose} onChange={e => setPurpose(e.target.value as PurposeKey | "")}>
+            <option value="">None</option>
+            {matrix?.purposes.map(p => <option key={p.key} value={p.key}>{PURPOSE_LABELS[p.key]}</option>)}
+          </select>
+        </label>
+        {purpose && <EventConsent purpose={purpose} />}
         {error && <span style={{ fontSize: 11.5, color: "#C0392B" }}>{error}</span>}
         <button onClick={submit} disabled={saving} style={{ fontSize: 12, fontWeight: 600, padding: "7px 12px", border: "none", borderRadius: 8, background: "var(--kh-peach)", color: "#fff", cursor: saving ? "not-allowed" : "pointer", opacity: saving ? 0.6 : 1, alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 6 }}>
           {saving && <Spinner size="sm" />}
@@ -284,23 +349,23 @@ export default function HubTab({ classId, readOnly = false, canDelete = false }:
   const [rules, setRules] = useState<ClassRule[]>([])
   const [events, setEvents] = useState<ClassEvent[]>([])
   const [myUserId, setMyUserId] = useState<string | null>(null)
-  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
-    if (loaded) return
-    setLoaded(true)
+    let active = true
     Promise.all([
       fetch(`/api/classes/${classId}/hub/posts`).then((r) => r.json()),
       fetch(`/api/classes/${classId}/hub/rules`).then((r) => r.json()),
       fetch(`/api/classes/${classId}/hub/events`).then((r) => r.json()),
       fetch(`/api/auth/me`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ]).then(([postsData, rulesData, eventsData, me]) => {
+      if (!active) return
       setPosts(Array.isArray(postsData) ? postsData : [])
       setRules(Array.isArray(rulesData) ? rulesData : [])
       setEvents(Array.isArray(eventsData) ? eventsData : [])
       setMyUserId(me?.sub ?? null)
-    })
-  }, [classId, loaded])
+    }).catch(() => { if (active) setPosts([]) })
+    return () => { active = false }
+  }, [classId])
 
   const [deletingRuleId, setDeletingRuleId] = useState<string | null>(null)
 
@@ -397,6 +462,7 @@ export default function HubTab({ classId, readOnly = false, canDelete = false }:
                       <div style={{ fontSize: 11, color: "var(--kh-ink-400)" }}>
                         {formatTime(d)}{e.location ? ` · ${e.location}` : ""}
                       </div>
+                      {e.requires_consent_purpose && <EventConsent purpose={e.requires_consent_purpose} />}
                     </div>
                   </div>
                 )

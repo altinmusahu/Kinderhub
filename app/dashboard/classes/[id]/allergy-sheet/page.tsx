@@ -9,6 +9,8 @@ import { AccessDenied } from "@/app/components/dashboard/AccessDenied"
 import MobileMenuButton from "@/app/components/dashboard/MobileMenuButton"
 import { AllergenChip, EpiPenMark, SeverityBadge } from "@/components/ui/HealthBadges"
 import { formatDate } from "@/components/ui/helper"
+import { ConsentService } from "@/app/api/modules/kid_consents/kid_consents.service"
+import { consentChecks } from "@/lib/consent"
 import { Avatar } from "../Avatar"
 import { PrintButton } from "./PrintButton"
 
@@ -35,6 +37,7 @@ export default async function AllergySheetPage({ params }: { params: Promise<{ i
   }
   if (!(await classHealthAccess(session, id)).view) return <AccessDenied />
 
+  const photos = await ConsentService.matrix(session.tenant_id, id).then(consentChecks).catch(() => null)
   const entries = (await KidHealthService.getClassSummary({ tenantId: session.tenant_id, userId: session.sub }, id, "allergy_sheet"))
     .filter((e) => e.allergies.length > 0)
 
@@ -79,7 +82,7 @@ export default async function AllergySheetPage({ params }: { params: Promise<{ i
                       {i === 0 && (
                         <td style={cell} rowSpan={e.allergies.length}>
                           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                            <Avatar name={`${e.firstname} ${e.lastname}`} size={30} />
+                            <Avatar noPhoto={!photos?.hasConsent(e.kid_id, "photos_internal_app")} name={`${e.firstname} ${e.lastname}`} size={30} />
                             <span style={{ fontWeight: 600 }}>{e.firstname} {e.lastname}</span>
                           </div>
                         </td>

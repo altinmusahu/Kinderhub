@@ -4,7 +4,8 @@ import Link from "next/link"
 import type { PipelineEntry } from "@/app/api/modules/waitlist/waitlist.types"
 import { StagePill, ScoreBadge } from "@/app/components/dashboard/enrollment/badges"
 import { describeDays, WEEKDAY_SHORT, type Weekday } from "@/lib/bookings"
-import { formatAge, formatDate, initials } from "@/components/ui/helper"
+import { KidAvatar } from "./ClassConsents"
+import { formatAge, formatDate } from "@/components/ui/helper"
 
 export type WeekdayOccupancy = { day: Weekday; places: number; capacity: number }
 
@@ -62,9 +63,7 @@ export default function WaitlistTable({ classId, entries, occupancy, canOpenEnro
                   <td style={{ fontFamily: "var(--kh-font-mono)", fontSize: 11, color: "var(--kh-ink-400)" }}>#{i + 1}</td>
                   <td>
                     <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-                      <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 26, height: 26, borderRadius: 7, flexShrink: 0, background: "var(--kh-peach-bg)", color: "var(--kh-peach-d)", fontSize: 10, fontWeight: 700 }}>
-                        {initials(e.firstname, e.lastname)}
-                      </span>
+                      <KidAvatar name={e.firstname + " " + e.lastname} kidId={e.kid_id} size={26} />
                       <span style={{ fontWeight: 600, color: "var(--kh-ink-900)" }}>{e.firstname} {e.lastname}</span>
                     </div>
                   </td>

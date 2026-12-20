@@ -1,5 +1,6 @@
 "use client"
 
+import { KidAvatar } from "./ClassConsents"
 import { useEffect, useMemo, useState } from "react"
 import { Search } from "lucide-react"
 import type { KidAttendanceWithDetails, AttendanceStats } from "@/app/api/modules/kid_attendance/kid_attendance.types"
@@ -22,7 +23,6 @@ export default function AttendanceTab({ classId }: { classId: string }) {
   const [total, setTotal] = useState(0)
   const [stats, setStats] = useState<AttendanceStats | null>(null)
   const [staff, setStaff] = useState<StaffOption[]>([])
-  const [loaded, setLoaded] = useState(false)
 
   const [search, setSearch] = useState("")
   const [dateFrom, setDateFrom] = useState("")
@@ -33,10 +33,12 @@ export default function AttendanceTab({ classId }: { classId: string }) {
   const [refreshTick, setRefreshTick] = useState(0)
 
   useEffect(() => {
-    if (loaded) return
-    setLoaded(true)
-    fetch("/api/users").then((r) => r.json()).then((d) => setStaff(Array.isArray(d) ? d : [])).catch(() => setStaff([]))
-  }, [loaded])
+    let active = true
+    fetch("/api/users").then((r) => r.json()).then((d) => {
+      if (active) setStaff(Array.isArray(d) ? d : [])
+    }).catch(() => { if (active) setStaff([]) })
+    return () => { active = false }
+  }, [])
 
   // Live-refresh when the Take Attendance modal records a check-in/out/absence for this class.
   useEffect(() => onAttendanceUpdated(classId, () => setRefreshTick((t) => t + 1)), [classId])
@@ -142,9 +144,7 @@ export default function AttendanceTab({ classId }: { classId: string }) {
                     <tr key={r.id}>
                       <td style={{ padding: "11px 14px", borderBottom: "1px solid var(--kh-ink-50)" }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-                          <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 24, height: 24, borderRadius: 7, background: "var(--kh-peach-bg)", color: "var(--kh-peach-d)", fontSize: 9.5, fontWeight: 700, flexShrink: 0 }}>
-                            {initialsFromName(r.kid_name ?? "?")}
-                          </span>
+                          <KidAvatar name={r.kid_name ?? "?"} kidId={r.kid_id} size={24} />
                           <span style={{ fontWeight: 600, color: "var(--kh-ink-900)" }}>{r.kid_name}</span>
                         </div>
                       </td>

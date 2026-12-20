@@ -12,9 +12,10 @@ import { AttendanceHistoryTab } from "./components/AttendanceHistoryTab"
 import { ActivityList } from "./components/ActivityList"
 import { KidIncidentsTab } from "./components/IncidentsTab"
 import { BookingsTab, type BookingClassOption } from "./components/BookingsTab"
+import { ConsentsTab } from "./components/ConsentsTab"
 import { SubsidiesTab } from "./components/SubsidiesTab"
 
-const TABS = ["Overview", "Bookings", "Subsidies", "Health", "Pickup & contacts", "Attendance", "Incidents", "Documents", "Activity"] as const
+const TABS = ["Overview", "Bookings", "Subsidies", "Health", "Pickup & contacts", "Consents", "Attendance", "Incidents", "Documents", "Activity"] as const
 type Tab = typeof TABS[number]
 
 type Person = { id: string; name: string }
@@ -58,6 +59,7 @@ export default function KidTabs(props: {
         {tab === "Pickup & contacts" && <PickupTab kidId={kid.id} kidName={kid.name} />}
         {tab === "Attendance" && access.attendance && <AttendanceHistoryTab kidId={kid.id} />}
         {tab === "Incidents" && access.incidents && <KidIncidentsTab kidId={kid.id} />}
+        {tab === "Consents" && <ConsentsTab kidId={kid.id} />}
         {tab === "Documents" && access.documents && <DocumentsTab kidId={kid.id} title={`${kid.name}'s documents`} canEdit={access.documentsEdit} />}
         {tab === "Activity" && <ActivityList kidId={kid.id} />}
       </div>

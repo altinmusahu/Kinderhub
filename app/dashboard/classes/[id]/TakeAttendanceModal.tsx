@@ -1,5 +1,7 @@
 "use client"
 
+import { Avatar } from "./Avatar"
+import { useClassConsents } from "./ClassConsents"
 import { useEffect, useState } from "react"
 import { Ban, Check, X } from "lucide-react"
 import type { KidAttendanceWithDetails } from "@/app/api/modules/kid_attendance/kid_attendance.types"
@@ -143,6 +145,7 @@ export default function TakeAttendanceModal({
   readOnly?: boolean
   onClose: () => void
 }) {
+  const matrix = useClassConsents(classId)
   const [rows, setRows] = useState<KidAttendanceWithDetails[] | null>(null)
   const [expandedKidId, setExpandedKidId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -271,9 +274,7 @@ export default function TakeAttendanceModal({
               return (
                 <div key={r.kid_id} style={{ borderTop: i === 0 ? "none" : "1px solid var(--kh-ink-50)", padding: "10px 0" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
-                    <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 26, height: 26, borderRadius: 8, background: "var(--kh-peach-bg)", color: "var(--kh-peach-d)", fontSize: 10, fontWeight: 700, flexShrink: 0 }}>
-                      {initialsFromName(r.kid_name ?? "?")}
-                    </span>
+                    <Avatar name={r.kid_name ?? "?"} noPhoto={matrix?.kids.find(k => k.id === r.kid_id)?.states.photos_internal_app !== "granted"} size={26} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 13, fontWeight: 600, color: "var(--kh-ink-900)" }}>{r.kid_name}</div>
                       {r.status === "out" && r.check_out_to_name && (

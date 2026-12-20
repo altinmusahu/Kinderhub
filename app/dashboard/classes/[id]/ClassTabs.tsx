@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { matchTab } from "@/lib/tabs"
 import type { ClassWithRelations } from "@/app/api/modules/classes/classes.types"
 import type { Kids } from "@/app/api/modules/kids/kids.types"
-import { Avatar } from "./Avatar"
+import { ClassConsentProvider, ClassConsents, KidAvatar } from "./ClassConsents"
 import { AllergyCard, type HealthState } from "./AllergyCard"
 import type { PipelineEntry } from "@/app/api/modules/waitlist/waitlist.types"
 import AddChildButton from "./AddChildButton"
@@ -34,7 +34,7 @@ const DEFAULT_TIME = { opens: "08:00", closes: "17:30" }
 
 // ── Helpers ───────────────────────────────────────────────────
 
-const TABS = ["Roster", "Schedule", "Attendance", "Incidents", "Curriculum", "Checklist", "Progress", "Hub", "Documents"] as const
+const TABS = ["Roster", "Consents", "Schedule", "Attendance", "Incidents", "Curriculum", "Checklist", "Progress", "Hub", "Documents"] as const
 type Tab = typeof TABS[number]
 
 // ── Tab content components ─────────────────────────────────────
@@ -108,7 +108,7 @@ function RosterTab({ cls, roster, classId, canEditClass, overriddenKidIds }: {
               >
                 <td style={{ padding: "11px 14px", borderBottom: "1px solid var(--kh-ink-50)", verticalAlign: "middle" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <Avatar name={`${r.firstname} ${r.lastname}`} size={28} />
+                    <KidAvatar kidId={r.id} name={`${r.firstname} ${r.lastname}`} size={28} />
                     <Link href={kidHref} onClick={(e) => e.stopPropagation()} style={{ fontWeight: 600, color: "var(--kh-ink-900)", textDecoration: "none" }}>{r.firstname} {r.lastname}</Link>
                     {ageFlag(r) === "out" && (
                       <span title={`Outside the class age range (${formatAgeRange(cls)}) on ${formatDate(refDate)}`} style={{ fontSize: 10.5, fontWeight: 600, padding: "2px 8px", borderRadius: 99, background: "#FDF6E3", color: "#B07A1A", whiteSpace: "nowrap" }}>
@@ -637,7 +637,7 @@ export default function ClassTabs({
   const effectiveActive = visibleTabs.includes(active) ? active : "Roster"
 
   return (
-    <>
+    <ClassConsentProvider key={classId} classId={classId} tab={effectiveActive}>
       {/* Tab strip — scrollable on mobile with nav arrows, pinned so it never scrolls out of view */}
       <TabStrip tabs={visibleTabs} active={effectiveActive} onChange={setActive} />
 
@@ -677,6 +677,7 @@ export default function ClassTabs({
           </div>
         )}
 
+        {effectiveActive === "Consents" && <ClassConsents classId={classId} title={cls.name} />}
         {effectiveActive === "Schedule" && <ScheduleTab cls={cls} />}
 
         {effectiveActive === "Attendance"  && <AttendanceTab classId={classId} />}
@@ -687,6 +688,6 @@ export default function ClassTabs({
         {effectiveActive === "Hub"         && canViewHub && <HubTab classId={classId} readOnly={!canEditHub} canDelete={canDeleteHub} />}
         {effectiveActive === "Documents"   && <DocumentsTab classId={classId} title={cls.name} />}
       </div>
-    </>
+    </ClassConsentProvider>
   )
 }

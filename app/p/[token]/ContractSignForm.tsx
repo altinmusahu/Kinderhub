@@ -1,8 +1,11 @@
 "use client"
 
+import { useConsentFields } from "@/components/consent/ConsentFields"
+import type { Purpose } from "@/lib/consent"
 import { useState } from "react"
 
-export function ContractSignForm({ token, guardianName }: { token: string; guardianName: string }) {
+export function ContractSignForm({ token, guardianName, purposes }: { token: string; guardianName: string; purposes: Purpose[] }) {
+  const { fields, decisions, language } = useConsentFields(purposes)
   const [name, setName] = useState("")
   const [agree, setAgree] = useState(false)
   const [state, setState] = useState<"idle" | "sending" | "done" | "gone">("idle")
@@ -16,7 +19,7 @@ export function ContractSignForm({ token, guardianName }: { token: string; guard
     setState("sending"); setError(null)
     const res = await fetch("/api/parent-actions/contract-sign", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, signed_name: name.trim(), agree: true }),
+      body: JSON.stringify({ token, signed_name: name.trim(), agree: true, language, decisions: decisions.length ? decisions : undefined }),
     }).catch(() => null)
     if (res?.ok) {
       const body = await res.json().catch(() => null)
@@ -41,6 +44,11 @@ export function ContractSignForm({ token, guardianName }: { token: string; guard
   }
   return (
     <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 12, borderTop: "1px solid var(--kh-border)", paddingTop: 16 }}>
+      {purposes.length > 0 && <fieldset className="min-w-0" disabled={state === "sending"}>
+        <legend className="text-lg font-medium">Optional consents</legend>
+        <p className="kh-sub my-2">These choices are separate from signing the contract. Leave any item unchanged to keep the previous decision.</p>
+        {fields}
+      </fieldset>}
       <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12.5, color: "var(--kh-ink-700)" }}>
         Type your full name to sign
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="name" placeholder={guardianName}

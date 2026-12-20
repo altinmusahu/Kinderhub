@@ -23,11 +23,12 @@ export const ClassEventsRepository = {
     return data
   },
 
-  async delete(id: string, tenantId: string): Promise<void> {
+  async delete(id: string, tenantId: string, classId: string): Promise<void> {
     const { error } = await supabaseAdmin
       .from("class_events")
       .delete()
       .eq("id", id)
+      .eq("class_id", classId)
       .eq("tenant_id", tenantId)
     if (error) throw new Error(error.message)
   },

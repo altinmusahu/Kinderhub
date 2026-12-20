@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { ZodError } from "zod"
+import { logActivity } from "@/lib/log-activity"
 import { getTenant } from "@/lib/get-tenant"
 import { ClassEventsService } from "@/app/api/modules/class_events/class_events.service"
 import { createClassEventSchema } from "@/app/api/modules/class_events/class_events.validation"
@@ -34,6 +35,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const body = await req.json()
     const parsed = createClassEventSchema.parse({ ...body, class_id: id, tenant_id: session.tenant_id })
     const event = await ClassEventsService.create(parsed)
+    await logActivity(session, "added", "Class event", undefined, { id: event.id })
     return NextResponse.json(event, { status: 201 })
   } catch (error) {
     if (error instanceof ZodError) return NextResponse.json({ error: error.issues[0]?.message ?? "Validation error" }, { status: 400 })

@@ -1,3 +1,5 @@
+import { DEFAULT_PURPOSES } from "@/lib/consent"
+import { catalogSchema } from "../kid_consents/kid_consents.validation"
 import { z } from "zod"
 import { ratioRulesSchema } from "../ratio/ratio.validation"
 import { DEFAULT_RATIO_RULES } from "@/lib/ratio-engine"
@@ -12,6 +14,7 @@ import { DEFAULT_BILLING_RULES, DEFAULT_BILLING_SETTINGS, DEFAULT_DUNNING } from
  * Values are stored as jsonb in tenant_settings.value. Never store sensitive data here.
  */
 export const TENANT_SETTINGS = {
+  "consent.purposes": { schema: catalogSchema, default: DEFAULT_PURPOSES },
   /** Links sent to parents (/p/<token>): how long they stay valid. */
   parent_links: {
     schema: z.object({

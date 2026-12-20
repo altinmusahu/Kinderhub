@@ -2,7 +2,7 @@ import Link from "next/link"
 import { Heart, Printer } from "lucide-react"
 import type { ClassAllergyEntry } from "@/app/api/modules/kid_health/kid_health.types"
 import { AllergenChip, EpiPenMark, SeverityBadge } from "@/components/ui/HealthBadges"
-import { Avatar } from "./Avatar"
+import { KidAvatar } from "./ClassConsents"
 
 export type HealthState =
   | { status: "ok"; entries: ClassAllergyEntry[] }
@@ -43,7 +43,7 @@ export function AllergyCard({ health, classId }: { health: HealthState; classId:
         <div style={{ display: "flex", flexDirection: "column" }}>
           {entries.map((e) => (
             <div key={e.kid_id} style={{ display: "flex", gap: 10, padding: "11px 16px", borderBottom: "1px solid var(--kh-ink-50)" }}>
-              <Avatar name={`${e.firstname} ${e.lastname}`} size={26} />
+              <KidAvatar kidId={e.kid_id} name={`${e.firstname} ${e.lastname}`} size={26} />
               <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0, flex: 1 }}>
                 <Link href={`/dashboard/kids/${e.kid_id}?tab=Health`} style={{ fontSize: 12.5, fontWeight: 600, color: "var(--kh-ink-900)", textDecoration: "none" }}>
                   {e.firstname} {e.lastname}

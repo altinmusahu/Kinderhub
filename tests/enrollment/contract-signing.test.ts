@@ -51,6 +51,7 @@ vi.mock("@/app/api/modules/notifications/notifications.service", () => ({ Notifi
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn(async () => ({ sent: true })) }))
 vi.mock("@/app/api/modules/contract_templates/contract_templates.repository", () => ({ ContractTemplatesRepository: { findById: vi.fn() } }))
 
+import { ConsentService } from "@/app/api/modules/kid_consents/kid_consents.service"
 import { ContractsService, allSigned, buildContractVars, formatMoney } from "@/app/api/modules/contracts/contracts.service"
 import { normaliseContractStatus } from "@/app/api/modules/contracts/contracts.types"
 
@@ -102,6 +103,23 @@ beforeEach(() => {
 })
 
 describe("contract signing (simple electronic signature)", () => {
+  it("signs with optional choices in a single transaction bound to the contract child", async () => {
+    state.tokenParent = MUM
+    const decisions = [{ purpose_key: "sunscreen", purpose_version: 1, status: "denied" }]
+    const submit = vi.spyOn(ConsentService, "submit").mockResolvedValueOnce(true)
+    try {
+      const result = await ContractsService.signByToken({
+        token: TOKEN, signed_name: "Anna Keller", agree: true, decisions, language: "de",
+      }, {}, NOW)
+      expect(result.status).toBe("partially_signed")
+      expect(submit).toHaveBeenCalledWith({
+        tenantId: TENANT, kidId: KID, decisions, language: "de", token: TOKEN, signedName: "Anna Keller", context: {},
+      })
+      expect(tokens.consume).not.toHaveBeenCalled()
+      expect(repo.insertSignature).not.toHaveBeenCalled()
+    } finally { submit.mockRestore() }
+  })
+
   it("first guardian: records the signature, contract becomes partially signed, nothing is activated", async () => {
     await expect(sign(MUM)).resolves.toEqual({ status: "partially_signed" })
     expect(state.signatures).toEqual([expect.objectContaining({ parent_id: MUM, signed_name: "Anna Keller", ip: "203.0.113.9", contract_id: CONTRACT })])

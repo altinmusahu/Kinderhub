@@ -1,21 +1,21 @@
 "use client"
 
+import { KidAvatar } from "./ClassConsents"
 import { useEffect, useState } from "react"
 import type { KidChecklistDetail } from "@/app/api/modules/family_checklist_progress/family_checklist_progress.types"
-import { initialsFromName } from "@/components/ui/helper"
 
 export default function ProgressTab({ classId }: { classId: string }) {
   const [kids, setKids] = useState<KidChecklistDetail[] | null>(null)
-  const [loaded, setLoaded] = useState(false)
   const [pending, setPending] = useState<Set<string>>(new Set())
 
   useEffect(() => {
-    if (loaded) return
-    setLoaded(true)
+    let active = true
     fetch(`/api/classes/${classId}/checklist/progress/detail`)
       .then((r) => r.json())
-      .then((data) => setKids(Array.isArray(data) ? data : []))
-  }, [classId, loaded])
+      .then((data) => { if (active) setKids(Array.isArray(data) ? data : []) })
+      .catch(() => { if (active) setKids([]) })
+    return () => { active = false }
+  }, [classId])
 
   async function toggle(kidId: string, checklistItemId: string, nextChecked: boolean) {
     const key = `${kidId}:${checklistItemId}`
@@ -76,9 +76,7 @@ export default function ProgressTab({ classId }: { classId: string }) {
         return (
           <div key={kid.kid_id} className="kh-card">
             <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", borderBottom: "1px solid var(--kh-ink-100)" }}>
-              <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 28, height: 28, borderRadius: 8, background: "var(--kh-peach-bg)", color: "var(--kh-peach-d)", fontSize: 11, fontWeight: 700, flexShrink: 0 }}>
-                {initialsFromName(kid.kid_name)}
-              </span>
+              <KidAvatar name={kid.kid_name} kidId={kid.kid_id} size={28} />
               <span style={{ fontSize: 13, fontWeight: 600, color: "var(--kh-ink-900)", flex: 1 }}>{kid.kid_name}</span>
               {ready ? (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 500, color: "#3A8C50", background: "#E8F5EC", borderRadius: 999, padding: "2px 8px" }}>

@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { FileText, Lock, Paperclip, Trash2 } from "lucide-react"
-import { initialsFromName } from "@/components/ui/helper"
+import { KidAvatar } from "@/app/dashboard/classes/[id]/ClassConsents"
 import { Spinner } from "@/components/ui/Spinner"
 import { INCIDENT_TYPE_LABELS, NOTIFIED_METHOD_LABELS, type IncidentAttachment, type IncidentView } from "@/app/api/modules/incidents/incidents.types"
 import { SeverityPill, StatusPill } from "./IncidentBadges"
@@ -87,9 +87,7 @@ export function IncidentCard({ incident: i, classId, onChanged, onDeleted, onEdi
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         {showKid && (
           <>
-            <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 26, height: 26, borderRadius: 7, background: "var(--kh-peach-bg)", color: "var(--kh-peach-d)", fontSize: 10, fontWeight: 700, flexShrink: 0 }}>
-              {initialsFromName(i.kid_name ?? "?")}
-            </span>
+            <KidAvatar name={i.kid_name ?? "?"} kidId={i.kid_id} size={26} />
             <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--kh-ink-900)" }}>{i.kid_name ?? "Unknown child"}</span>
           </>
         )}

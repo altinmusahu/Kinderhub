@@ -49,7 +49,7 @@ export async function ContractSignPage({ token }: { token: string }) {
             {c.signers.map((s, i) => <span key={i}>{i > 0 && ", "}{s.name} {s.signed ? "(signed)" : "(not yet)"}</span>)}
           </div>
         )}
-        {c.body ? <ContractSignForm token={token} guardianName={c.guardian_name} /> : null}
+        {c.body ? <ContractSignForm purposes={c.purposes} token={token} guardianName={c.guardian_name} /> : null}
       </div>
     </main>
   )

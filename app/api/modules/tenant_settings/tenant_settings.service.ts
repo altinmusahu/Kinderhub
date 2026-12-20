@@ -39,6 +39,8 @@ export const TenantSettingsService = {
     tenantId: string, key: K, value: TenantSettingValue<K>, updatedBy: string | null,
   ): Promise<TenantSettingValue<K>> {
     tenantSettingKeySchema.parse(key)
+    // A revision must preserve historical wording and check the version the editor saw.
+    if (key === "consent.purposes") throw new Error("Use ConsentService.revise to publish consent wording.")
     const parsed = TENANT_SETTINGS[key].schema.parse(value) as TenantSettingValue<K>
     await TenantSettingsRepository.upsert({ tenant_id: tenantId, key, value: parsed, updated_by: updatedBy })
     return parsed

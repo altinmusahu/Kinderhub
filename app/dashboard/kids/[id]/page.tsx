@@ -13,6 +13,8 @@ import { KidCareRepository } from "@/app/api/modules/kid_care/kid_care.repositor
 import { AccessDenied } from "@/app/components/dashboard/AccessDenied"
 import MobileMenuButton from "@/app/components/dashboard/MobileMenuButton"
 import { formatAgeLong, initialsFromName } from "@/components/ui/helper"
+import { NoPhoto } from "@/components/consent/Badges"
+import { ConsentService } from "@/app/api/modules/kid_consents/kid_consents.service"
 import KidTabs from "./KidTabs"
 import { KidBookingsRepository } from "@/app/api/modules/kid_bookings/kid_bookings.repository"
 import { scheduleWeekdays } from "@/lib/bookings"
@@ -41,7 +43,7 @@ export default async function KidProfilePage({ params }: { params: Promise<{ id:
   if (!(await canViewKid(session, ref))) return <AccessDenied />
 
   const attendanceLevel = await getMyPermissionLevel(session, "attendance")
-  const [health, careEdit, restrictions, diet, guardians, docsView, docsEdit, attendance, incidents] = await Promise.all([
+  const [health, careEdit, restrictions, diet, guardians, docsView, docsEdit, attendance, incidents, photos] = await Promise.all([
     kidHealthAccess(session, ref),
     canEditKidCare(session, ref),
     KidCareService.getRestrictions(session.tenant_id, kid.id),
@@ -51,6 +53,7 @@ export default async function KidProfilePage({ params }: { params: Promise<{ id:
     can(session, "documents", "edit", { kid_id: kid.id }),
     kid.class_id ? can(session, "attendance", "view", kid.class_id) : Promise.resolve(attendanceLevel !== "none" && attendanceLevel !== "own_only"),
     canViewIncidentsOf(session, kid.class_id),
+    ConsentService.hasConsent(session.tenant_id, kid.id, "photos_internal_app").catch(() => false),
   ])
 
   // Subsidies follow billing access (amounts, programme invoices).
@@ -107,8 +110,9 @@ export default async function KidProfilePage({ params }: { params: Promise<{ id:
         )}
 
         <div style={{ padding: "22px 28px 18px", display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", background: "linear-gradient(180deg, var(--kh-peach-bg) 0%, var(--kh-bg) 90%)", borderBottom: "1px solid var(--kh-border)" }}>
-          <div aria-hidden style={{ width: 64, height: 64, borderRadius: 18, flexShrink: 0, background: "linear-gradient(150deg, var(--kh-peach-l), var(--kh-peach))", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--kh-font-serif)", fontSize: 24 }}>
+          <div style={{ position: "relative", width: 64, height: 64, borderRadius: 18, flexShrink: 0, background: "linear-gradient(150deg, var(--kh-peach-l), var(--kh-peach))", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--kh-font-serif)", fontSize: 24 }}>
             {initialsFromName(name)}
+            {!photos && <NoPhoto />}
           </div>
           <div style={{ flex: 1, minWidth: 220 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>

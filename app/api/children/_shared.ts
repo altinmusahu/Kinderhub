@@ -1,3 +1,4 @@
+import { ConsentConflict } from "@/app/api/modules/kid_consents/kid_consents.types"
 import { NextResponse } from "next/server"
 import { ZodError } from "zod"
 import { supabaseAdmin } from "@/lib/supabase-admin"
@@ -28,7 +29,7 @@ export const forbidden = (message: string) => NextResponse.json({ error: message
 export function errorResponse(e: unknown, fallback = "Something went wrong") {
   if (e instanceof ZodError) return NextResponse.json({ error: e.issues[0]?.message ?? "Validation error" }, { status: 400 })
   if (e instanceof HealthNotFoundError || e instanceof CareNotFoundError) return NextResponse.json({ error: e.message }, { status: 404 })
-  if (e instanceof HealthConflictError || e instanceof PickupNotAllowedError) return NextResponse.json({ error: e.message }, { status: 409 })
+  if (e instanceof ConsentConflict || e instanceof HealthConflictError || e instanceof PickupNotAllowedError) return NextResponse.json({ error: e.message }, { status: 409 })
   if (e instanceof CareInvalidError) return NextResponse.json({ error: e.message }, { status: 400 })
   if (e instanceof Error && e.message === "Unauthorized") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   console.error(e)

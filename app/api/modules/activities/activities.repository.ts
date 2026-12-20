@@ -21,7 +21,7 @@ type ActivityRow = {
   id: string
   activity: string
   created_at: string
-  executor_id: string
+  executor_id: string | null
   tenant_id: string
   entity_type: string | null
   entity_id: string | null

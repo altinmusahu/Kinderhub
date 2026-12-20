@@ -3,6 +3,7 @@ export type ClassEvent = {
   class_id: string
   tenant_id: string
   title: string
+  requires_consent_purpose: import("@/lib/consent").PurposeKey | null
   location: string | null
   starts_at: string
   ends_at: string | null

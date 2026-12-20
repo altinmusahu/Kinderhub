@@ -10,7 +10,7 @@ export const ClassEventsService = {
     return ClassEventsRepository.create(input)
   },
 
-  async delete(id: string, tenantId: string): Promise<void> {
-    return ClassEventsRepository.delete(id, tenantId)
+  async delete(id: string, tenantId: string, classId: string): Promise<void> {
+    return ClassEventsRepository.delete(id, tenantId, classId)
   },
 }

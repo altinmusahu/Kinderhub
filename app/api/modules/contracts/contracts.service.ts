@@ -1,3 +1,4 @@
+import { ConsentService } from "../kid_consents/kid_consents.service"
 import { ContractsRepository } from "./contracts.repository"
 import { ContractTemplatesRepository } from "../contract_templates/contract_templates.repository"
 import { KidBookingsService } from "../kid_bookings/kid_bookings.service"
@@ -28,7 +29,7 @@ export function resolveTemplate(body: string, vars: Record<string, string>): str
   return body.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] ?? `{{${key}}}`)
 }
 
-export function buildContractNumber(_tenantId: string): string {
+export function buildContractNumber(): string {
   const now = new Date()
   const y = now.getFullYear()
   const m = String(now.getMonth() + 1).padStart(2, "0")
@@ -168,7 +169,7 @@ export const ContractsService = {
         guardian_names: guardians.map((g) => `${g.firstname} ${g.lastname}`.trim()),
       }),
     }
-    const contractNumber = buildContractNumber(tenantId)
+    const contractNumber = buildContractNumber()
     const storagePath = `${tenantId}/${contractNumber}.txt`
     await ContractsRepository.uploadPdf(storagePath, new Blob([resolveTemplate(a.templateBody, vars)], { type: "text/plain" }), "text/plain")
     const created = await ContractsRepository.create({
@@ -300,14 +301,16 @@ export const ContractsService = {
     const found = await openSignLink(token, now)
     if (!found) return null
     const { c, parentId, signers } = found
-    const [body, fee, kita, booking] = await Promise.all([
+    const [body, fee, kita, booking, purposes] = await Promise.all([
       ContractsRepository.downloadText(c.generated_pdf),
       feeLabel(c.tenant_id, c),
       ContractsRepository.tenantName(c.tenant_id),
       c.booking_id ? KidBookingsRepository.findById(c.tenant_id, c.booking_id) : Promise.resolve(null),
+      // Keep existing signing links usable during rollout. No decisions are offered without valid wording.
+      ConsentService.purposes(c.tenant_id).catch(() => []),
     ])
     return {
-      kita_name: kita, contract_number: c.contract_number,
+      purposes, kita_name: kita, contract_number: c.contract_number,
       kid_name: `${c.kid_firstname ?? ""} ${c.kid_lastname ?? ""}`.trim(),
       guardian_name: signers.find((s) => s.parent_id === parentId)?.name ?? "",
       body, valid_from: c.valid_from, valid_until: c.valid_until,
@@ -331,15 +334,22 @@ export const ContractsService = {
       const check = await ParentActionTokensService.verify(d.token, now)
       return { status: check.status === "valid" ? "not_open" : check.status }
     }
-    const consumed = await ParentActionTokensService.consume(d.token, ctx, now)
-    if (consumed.status !== "consumed") return { status: consumed.status }
     const { c } = found
-    const parentId = consumed.record.parent_id
-    const inserted = await ContractsRepository.insertSignature({
-      tenant_id: c.tenant_id, contract_id: c.id, parent_id: parentId, signed_name: d.signed_name,
-      signed_at: now.toISOString(), ip: ctx.ip?.slice(0, 64) ?? null, user_agent: ctx.userAgent?.slice(0, 400) ?? null,
-    })
-    if (!inserted) return { status: "used" }
+    if (d.decisions) {
+      const saved = await ConsentService.submit({
+        tenantId: c.tenant_id, kidId: c.kid_id, token: d.token, decisions: d.decisions,
+        language: d.language, signedName: d.signed_name, context: ctx,
+      })
+      if (!saved) return { status: "used" }
+    } else {
+      const consumed = await ParentActionTokensService.consume(d.token, ctx, now)
+      if (consumed.status !== "consumed") return { status: consumed.status }
+      const inserted = await ContractsRepository.insertSignature({
+        tenant_id: c.tenant_id, contract_id: c.id, parent_id: consumed.record.parent_id, signed_name: d.signed_name,
+        signed_at: now.toISOString(), ip: ctx.ip?.slice(0, 64) ?? null, user_agent: ctx.userAgent?.slice(0, 400) ?? null,
+      })
+      if (!inserted) return { status: "used" }
+    }
 
     const signers = await signersOf(c.tenant_id, c)
     const signedIds = signers.filter((s) => s.signed_at).map((s) => s.parent_id)
