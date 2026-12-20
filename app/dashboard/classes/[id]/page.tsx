@@ -165,6 +165,7 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ id
   const occupancy: WeekdayOccupancy[] = scheduleWeekdays(cls.schedule as Record<string, unknown> | null)
     .map((day) => ({ day, places: occupancyAt(bookings, day, todayIso).places, capacity: cls.capacity }))
   const canOpenEnrollment = await can(session, "enrollment", "view")
+  const canViewRoster = await can(session, "roster", "view")
 
   // Step 4: health data (sensitive, nFADP) — "kid_health" permission for this class. The access-log
   // rows are written before the data is returned; if that fails nothing is shown (fails closed).
@@ -248,6 +249,7 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ id
         waitlist={waitlist}
         occupancy={occupancy}
         canOpenEnrollment={canOpenEnrollment}
+        canViewRoster={canViewRoster}
         classId={id}
         canViewIncidents={canViewIncidents}
         canEditIncidents={canEditIncidents}

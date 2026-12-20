@@ -17,6 +17,7 @@ export const DEFAULT_ROLES: DefaultRole[] = [
     permissions: {
       families: "full",
       staff: "full",
+      roster: "full",
       classes: "full",
       kid_health: "full",
       attendance: "full",
@@ -42,6 +43,7 @@ export const DEFAULT_ROLES: DefaultRole[] = [
     permissions: {
       families: "full",
       staff: "full",
+      roster: "full",
       classes: "full",
       kid_health: "full",
       attendance: "full",
@@ -67,6 +69,7 @@ export const DEFAULT_ROLES: DefaultRole[] = [
     permissions: {
       families: "own_only",   // view (own_only) — covers children too, no separate resource
       staff: "none",
+      roster: "view",
       classes: "own_only",    // full (own_only)
       kid_health: "own_only", // view + edit, children in their own classes
       attendance: "own_only", // full (own_only)
@@ -92,6 +95,7 @@ export const DEFAULT_ROLES: DefaultRole[] = [
     permissions: {
       families: "own_only",   // view (own_only) — covers children too, no separate resource
       staff: "none",
+      roster: "view",
       classes: "own_only",    // edit (own_only)
       kid_health: "view",     // only children in classes they can open
       attendance: "own_only", // edit (own_only)
@@ -117,6 +121,7 @@ export const DEFAULT_ROLES: DefaultRole[] = [
     permissions: {
       families: "none",
       staff: "own_only",      // view (own_only)
+      roster: "view",
       classes: "none",
       kid_health: "none",
       attendance: "none",

@@ -1,4 +1,5 @@
 import { cookies } from "next/headers"
+import Link from "next/link"
 import AddStaffModal from "@/components/ui/AddStaffModal"
 import ExportStaffButton from "@/app/components/dashboard/ExportStaffButton"
 import { UserService, withPayVisibility } from "@/app/api/modules/user/user.service"
@@ -32,6 +33,8 @@ export default async function StaffPage() {
 
   const level = await getMyPermissionLevel(session!, "staff")
   const showLeavesTab = level === "edit" || level === "full"
+  const rosterLevel = await getMyPermissionLevel(session!, "roster")
+  const showRoster = rosterLevel !== "none" && rosterLevel !== "own_only"
 
   const [allUsers, leaveRequests, leaveSummary] = await Promise.all([
     UserService.getUsersWithWorkTrackingAndDepartment(tenant_id),
@@ -77,6 +80,7 @@ export default async function StaffPage() {
         </div>
         <div className="kh-topbar-right">
           <button className="kh-btn">≡ Department</button>
+          {showRoster && <Link href="/dashboard/staff/roster" className="kh-btn">Roster</Link>}
           <ExportStaffButton />
           <AddStaffModal />
         </div>

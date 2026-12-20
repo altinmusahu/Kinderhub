@@ -1,4 +1,6 @@
 import { z } from "zod"
+import { ratioRulesSchema } from "../ratio/ratio.validation"
+import { DEFAULT_RATIO_RULES } from "@/lib/ratio-engine"
 
 /**
  * Every tenant setting: one Zod schema per key, with its default. A tenant without a row for a
@@ -47,6 +49,15 @@ export const TENANT_SETTINGS = {
       full_week_units: z.number().min(0.5).max(7),
     }).strict(),
     default: { full: 1, half_am: 0.5, half_pm: 0.5, full_week_units: 5 },
+  },
+  /**
+   * Staff-to-child ratio (lib/ratio-engine.ts): age bands (children per staff member and a
+   * weighting factor), optional per-location bands, half-day times, staff factors per
+   * qualification. The defaults are an example: each Kita sets the values of its cantonal permit.
+   */
+  "ratio.rules": {
+    schema: ratioRulesSchema,
+    default: DEFAULT_RATIO_RULES,
   },
 } as const satisfies Record<string, { schema: z.ZodType; default: unknown }>
 

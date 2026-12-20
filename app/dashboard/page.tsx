@@ -1,5 +1,37 @@
 import React from "react"
+import { cookies } from "next/headers"
 import MobileMenuButton from "@/app/components/dashboard/MobileMenuButton"
+import { verifyToken, cookieName } from "@/lib/auth"
+import { can } from "@/lib/permissions/can"
+import { RatioService } from "@/app/api/modules/ratio/ratio.service"
+
+type RatioNow = Awaited<ReturnType<typeof RatioService.now>>
+
+/** The ratio engine's view of right now, or null when it can't be shown to this user. */
+async function ratioNow(): Promise<RatioNow | null> {
+  try {
+    const token = (await cookies()).get(cookieName())?.value
+    const session = token ? await verifyToken(token) : null
+    if (!session || !(await can(session, "roster", "view"))) return null
+    return await RatioService.now(session.tenant_id)
+  } catch (e) {
+    console.error("ratio pill", e)
+    return null
+  }
+}
+
+/** The "All ratios met" pill, read from the engine (current half hour of every open class). */
+function RatioNowPill({ ratio }: { ratio: RatioNow | null }) {
+  if (!ratio) return null
+  if (ratio.open === 0) return <Pill color="#8A8580" dot>No groups open now</Pill>
+  const breach = ratio.classes.filter((c) => c.status === "breach")
+  const tight = ratio.classes.filter((c) => c.status === "tight")
+  if (breach.length) {
+    return <Pill color="#C0392B" dot>{breach.length === 1 ? `Ratio breach: ${breach[0].name}` : `Ratio breach in ${breach.length} groups`}</Pill>
+  }
+  if (tight.length) return <Pill color="#F0A04B" dot>{tight.length === 1 ? `Ratio tight: ${tight[0].name}` : `Ratio tight in ${tight.length} groups`}</Pill>
+  return <Pill color="#4CAF50" dot>All ratios met</Pill>
+}
 
 // ─── Data ──────────────────────────────────────────────────────────────────
 
@@ -59,14 +91,15 @@ function Pill({ children, color, dot }: { children: React.ReactNode; color: stri
 
 // ─── Page ──────────────────────────────────────────────────────────────────
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
+  const ratio = await ratioNow()
   return (
     <div style={{ position: "relative" }}>
       <div
         aria-hidden="true"
         style={{ filter: "blur(6px)", pointerEvents: "none", userSelect: "none" }}
       >
-        <DashboardOverviewContent />
+        <DashboardOverviewContent ratio={ratio} />
       </div>
 
       <div
@@ -98,7 +131,7 @@ export default function DashboardPage() {
   )
 }
 
-function DashboardOverviewContent() {
+function DashboardOverviewContent({ ratio }: { ratio: RatioNow | null }) {
   return (
     <div className="kh-page">
       {/* Topbar */}
@@ -126,7 +159,7 @@ function DashboardOverviewContent() {
             <p className="kh-sub">Everything's on track. 3 items need your eye today.</p>
           </div>
           <div className="kh-pills-row">
-            <Pill color="#4CAF50" dot>All ratios met</Pill>
+            <RatioNowPill ratio={ratio} />
             <Pill color="#F0A04B" dot>3 needs attention</Pill>
           </div>
         </div>

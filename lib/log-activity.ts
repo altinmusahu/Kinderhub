@@ -47,6 +47,8 @@ export type ActivityEntity =
   | "Enquiry"
   | "Booking"
   | "Setting"
+  | "Shift"
+  | "Ratio report"
 
 // `ref.id` is the id of the record the activity is about (the kid, parent, document…). It is
 // what lets a detail page list only its own activity (ActivitiesService.getForEntities); rows

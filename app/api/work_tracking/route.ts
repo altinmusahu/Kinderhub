@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
 
     const parsed = createWorkTrackingSchema.parse({ ...body, tenant_id: session.tenant_id })
     const record = await WorkTrackingService.create(parsed)
-    logActivity(session, "added", "Work tracking record")
+    logActivity(session, "added", "Work tracking record", undefined, { id: record.user_id }, { metadata: { work_tracking_id: record.id } })
     return NextResponse.json(record, { status: 201 })
   } catch (error) {
     const status = error instanceof Error && error.message === "Unauthorized" ? 401 : 400

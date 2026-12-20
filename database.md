@@ -147,6 +147,9 @@ Data table of work tracking for an user
 | `responsible_user_id` | `uuid` |  Nullable |
 | `user_id` | `uuid` |  |
 | `position_name` | `text` |  Nullable |
+| `qualification_level` | `text` | Nullable (= not set). `qualified / in_training / assistant / intern / other` (Zod). `20261220150000` |
+| `counts_toward_ratio` | `boolean` | NOT NULL, default true |
+| `employment_percentage` | `numeric(5,2)` | Nullable; > 0 and ≤ 100 (Pensum) |
 
 ## Table `families`
 
@@ -913,3 +916,30 @@ Swiss Kitas sell places by weekday. Prospects are real `kids` / `families` rows;
 
 `UNIQUE (contract_id, parent_id)`. Simple electronic signature through a `parent_action_tokens` link (purpose `contract_sign`, 14 days); not a qualified e-signature (ZertES), as the signing page says. Guardians who must sign: the family's active parents whose `has_legal_custody` is not false. First signature → `partially_signed`; last → contract `signed`, booking `active`, child `enrolled`, family `Active`, enquiry `signed`, signed copy stored in `documents` (`contracts.signed_document_id`), Owner/Admin notified (`contract_signed`). Template variables added: `{{days}}`, `{{care_percentage}}`, `{{monthly_fee}}`, `{{guardian_names}}`, `{{class_name}}`.
 
+## Roster and staff-to-child ratio (20 Dec 2026, `20261220150000`–`150200`)
+
+Permission resource `roster` (Owner/Admin full, other system roles view; custom roles get their current `staff` level, own_only → view). Edit = plan shifts, full = also delete them. Changing the ratio rules needs roster **and** settings edit.
+
+- **Ratio rules**: `tenant_settings` key `ratio.rules` (Zod `ratioRulesSchema`). Age bands in months (start at 0, no gaps, last open-ended), each with `children_per_staff` and `weight`; optional bands per location (`location_overrides`); `tight_threshold` (default 0.9); half-day times (`am_until` 13:00 / `pm_from` 12:00); `staff_factors` per qualification (intern 0.5, the rest 1); `require_qualified`; `default_hours` for classes without a schedule. The defaults are placeholders: each Kita sets the values of its cantonal permit.
+- **Qualification**: on `work_tracking` (above). The row valid on the day counts; no qualification set = counted as 1 staff, not qualified (flagged in the roster).
+- **Engine** (`lib/ratio-engine.ts`, `lib/ratio-day.ts`, pure; `RatioService`): per class, 30-minute slots in Europe/Zurich time between the class's opening and closing. Staff needed = Σ over children present of `weight ÷ children_per_staff` of the child's age band (unknown birth date → the most demanding band). Staff on the floor = Σ `staff_factors` of people on a non-cancelled shift *in that class* for the whole slot (breaks are placed mid-shift on a slot boundary; `counts_toward_ratio = false` → 0). A child counts if present for any part of the slot. Breach: staff < needed, or no qualified person while `require_qualified`. Tight: needed ≥ `tight_threshold` × staff. Planned = active `kid_bookings` (half days from the half-day times); actual = `kid_attendance` check-ins (still checked in → until closing; absent ignored); live (today) = actual up to now, planned after. Floaters (shift without class) count only in the whole-location strip.
+- **Screens**: `/dashboard/staff/roster` (location × week; staff × day shift grid; planned heat strip for the location and each class; rules editor), class detail "Ratio now" card (`GET /api/classes/:id/ratio`, counts only), the Overview "All ratios met" pill (`RatioService.now`).
+- **Report**: `/dashboard/staff/roster/report?month=YYYY-MM&location=` (print → PDF) and `GET /api/ratio/report?format=xlsx` (Summary + Days sheets; export logged as `activities` "Ratio report"). Per class and day up to today: source = check-ins if the day has any, else bookings. No child names.
+
+### Table `staff_shifts` (`20261220150100`)
+
+| Name | Type | Constraints |
+|------|------|-------------|
+| `id` | `uuid` | Primary |
+| `tenant_id` | `uuid` | NOT NULL, FK → `tenants(id)` |
+| `user_id` | `uuid` | NOT NULL, FK → `users(id)` on delete cascade |
+| `location_id` | `uuid` | NOT NULL, FK → `locations(id)` |
+| `class_id` | `uuid` | Nullable (= floater), FK → `classes(id)` on delete set null |
+| `starts_at` / `ends_at` | `timestamptz` | NOT NULL; ends after start, at most 16 h |
+| `break_minutes` | `integer` | NOT NULL, default 0; ≥ 0 and shorter than the shift |
+| `status` | `text` | NOT NULL, default `'planned'`. `planned / confirmed / cancelled` (Zod) |
+| `notes` | `text` | Nullable. Seen by everyone with roster access: no health details |
+| `created_by` | `uuid` | Nullable, FK → `users(id)` on delete set null |
+| `created_at` / `updated_at` | `timestamptz` | default `now()` |
+
+Indexes `(tenant_id, location_id, starts_at)`, `(tenant_id, user_id, starts_at)`, `(tenant_id, class_id, starts_at)`. The UI enters local date + start/end (one day). Saving checks `leave_requests` for that day: **approved** leave blocks (409 `ON_LEAVE`), **pending** leave saves with a warning; an overlapping shift of the same person is refused (409 `OVERLAP`); cancelled shifts are not checked. Every create/edit/cancel/delete is logged (`activities` entity "Shift").

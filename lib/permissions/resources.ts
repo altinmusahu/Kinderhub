@@ -1,6 +1,8 @@
 export const RESOURCES = [
   { key: "families", label: "Families" },
   { key: "staff", label: "Staff" },
+  // Weekly shift roster, ratio rules and the monthly ratio compliance report.
+  { key: "roster", label: "Roster & ratios" },
   { key: "classes", label: "Classes" },
   // Sensitive (nFADP): allergies, medication, medical notes. Every view/edit/export is logged.
   { key: "kid_health", label: "Child health" },

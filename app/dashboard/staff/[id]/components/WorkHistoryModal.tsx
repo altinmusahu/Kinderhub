@@ -5,6 +5,77 @@ import type { WorkTrackingRow } from "./types"
 import { DepartmentSelectPlain } from "@/components/ui/DepartmentSelect"
 import { KhTooltip } from "@/components/ui/KhTooltip"
 import { formatDateMedium } from "@/components/ui/helper"
+import { QUALIFICATION_LABELS, QUALIFICATION_LEVELS } from "@/lib/ratio-engine"
+
+/** Qualification, "counts toward the ratio" and Pensum: read by the staff ratio engine. */
+function RatioFields({ qualification, counts, pensum, onChange }: {
+  qualification: string; counts: boolean; pensum: string
+  onChange: (v: { qualification?: string; counts?: boolean; pensum?: string }) => void
+}) {
+  return (
+    <>
+      <div>
+        <label style={labelStyle}>Qualification (for ratios)</label>
+        <select value={qualification} onChange={(e) => onChange({ qualification: e.target.value })} style={fieldStyle}>
+          <option value="">Not set</option>
+          {QUALIFICATION_LEVELS.map((q) => <option key={q} value={q}>{QUALIFICATION_LABELS[q]}</option>)}
+        </select>
+      </div>
+      <div>
+        <label style={labelStyle}>Pensum (%)</label>
+        <input type="number" min={1} max={100} step={5} value={pensum} onChange={(e) => onChange({ pensum: e.target.value })} placeholder="e.g. 80" style={fieldStyle} />
+      </div>
+      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "var(--kh-ink-700)" }}>
+        <input type="checkbox" className="kh-checkbox" checked={counts} onChange={(e) => onChange({ counts: e.target.checked })} />
+        Counts toward the staff ratio (untick for kitchen, admin…)
+      </label>
+    </>
+  )
+}
+
+function ratioBody(v: { qualification: string; counts: boolean; pensum: string }) {
+  return {
+    qualification_level: v.qualification || null,
+    counts_toward_ratio: v.counts,
+    employment_percentage: v.pensum ? Number(v.pensum) : null,
+  }
+}
+
+function ratioSummary(wt: WorkTrackingRow): string {
+  const q = wt.qualification_level ? QUALIFICATION_LABELS[wt.qualification_level] : "Qualification not set"
+  return [q, wt.counts_toward_ratio === false ? "not counted in ratio" : null, wt.employment_percentage ? `${wt.employment_percentage}%` : null]
+    .filter(Boolean).join(" · ")
+}
+
+/** Edits the ratio fields of the current record in place (PATCH /api/work_tracking/:id). */
+function EditRatio({ row, onSaved }: { row: WorkTrackingRow; onSaved: (r: WorkTrackingRow) => void }) {
+  const [open, setOpen] = useState(false)
+  const [v, setV] = useState({
+    qualification: row.qualification_level ?? "", counts: row.counts_toward_ratio !== false,
+    pensum: row.employment_percentage ? String(row.employment_percentage) : "",
+  })
+  const [error, setError] = useState("")
+  const [saving, startSave] = useTransition()
+  if (!open) {
+    return <button type="button" className="kh-btn" style={{ fontSize: 11.5, padding: "3px 8px", marginTop: 6 }} onClick={() => setOpen(true)}>Edit ratio details</button>
+  }
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
+      <RatioFields qualification={v.qualification} counts={v.counts} pensum={v.pensum} onChange={(x) => setV((p) => ({ ...p, ...x }))} />
+      {error && <p style={{ fontSize: 12, color: "#D2592F", margin: 0 }}>{error}</p>}
+      <div style={{ display: "flex", gap: 8 }}>
+        <button type="button" className="kh-btn kh-btn--primary" style={{ fontSize: 12 }} disabled={saving} onClick={() => startSave(async () => {
+          const res = await fetch(`/api/work_tracking/${row.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ratioBody(v)) })
+          if (!res.ok) { setError((await res.json().catch(() => ({})))?.error ?? "Failed to save."); return }
+          const saved = await res.json()
+          onSaved({ ...row, qualification_level: saved.qualification_level, counts_toward_ratio: saved.counts_toward_ratio, employment_percentage: saved.employment_percentage })
+          setOpen(false)
+        })}>{saving ? "Saving…" : "Save"}</button>
+        <button type="button" className="kh-btn" style={{ fontSize: 12 }} onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+    </div>
+  )
+}
 
 const fieldStyle: React.CSSProperties = {
   background: "var(--kh-ink-50)",
@@ -37,6 +108,7 @@ function AddRecordForm({
   const [saving, startSave] = useTransition()
   const [error, setError] = useState("")
   const [departmentId, setDepartmentId] = useState("")
+  const [ratio, setRatio] = useState({ qualification: "", counts: true, pensum: "" })
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -45,6 +117,7 @@ function AddRecordForm({
       position_name: fd.get("position_name"),
       start_date:    fd.get("start_date"),
       department_id: departmentId || null,
+      ...ratioBody(ratio),
     }
     startSave(async () => {
       const res = await fetch(`/api/users/${userId}/work-tracking`, {
@@ -57,6 +130,7 @@ function AddRecordForm({
         onAdded(newRow)
         setOpen(false)
         setDepartmentId("")
+        setRatio({ qualification: "", counts: true, pensum: "" })
         setError("")
         ;(e.target as HTMLFormElement).reset()
       } else {
@@ -100,6 +174,7 @@ function AddRecordForm({
             <label style={labelStyle}>Department</label>
             <DepartmentSelectPlain value={departmentId} onChange={setDepartmentId} style={fieldStyle} />
           </div>
+          <RatioFields qualification={ratio.qualification} counts={ratio.counts} pensum={ratio.pensum} onChange={(x) => setRatio((p) => ({ ...p, ...x }))} />
         </div>
 
         {error && <p style={{ fontSize: 12, color: "#D2592F", marginTop: 10 }}>{error}</p>}
@@ -233,6 +308,12 @@ export function WorkHistoryModal({ userId, onClose }: { userId: string; onClose:
                         <div style={{ fontSize: 11.5, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)" }}>
                           {formatDateMedium(wt.start_date, "Present")} → {formatDateMedium(wt.end_date, "Present")}
                         </div>
+                        <div style={{ fontSize: 12, color: wt.qualification_level ? "var(--kh-ink-500)" : "#B07A1A", marginTop: 4 }}>
+                          {ratioSummary(wt)}
+                        </div>
+                        {isCurrent && (
+                          <EditRatio row={wt} onSaved={(r) => setHistory((prev) => prev?.map((x) => (x.id === r.id ? r : x)) ?? null)} />
+                        )}
                       </div>
                     </div>
                   )

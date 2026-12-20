@@ -17,6 +17,7 @@ import ProgressTab from "./ProgressTab"
 import HubTab from "./HubTab"
 import IncidentsTab from "./IncidentsTab"
 import AttendanceTab from "./AttendanceTab"
+import { LiveRatioCard } from "./LiveRatioCard"
 import { MapPin, Clock, User, Pencil, X, Check, ChevronLeft, ChevronRight } from "lucide-react"
 import { Spinner } from "@/components/ui/Spinner"
 import { KhTooltip } from "@/components/ui/KhTooltip"
@@ -590,6 +591,7 @@ export default function ClassTabs({
   waitlist,
   occupancy,
   canOpenEnrollment,
+  canViewRoster,
   classId,
   canViewIncidents,
   canEditIncidents,
@@ -609,6 +611,7 @@ export default function ClassTabs({
   waitlist: PipelineEntry[]
   occupancy: WeekdayOccupancy[]
   canOpenEnrollment: boolean
+  canViewRoster: boolean
   classId: string
   canViewIncidents: boolean
   canEditIncidents: boolean
@@ -659,6 +662,9 @@ export default function ClassTabs({
             </div>
           ))}
         </div>
+
+        {/* Live ratio (engine): current half hour, today's strip, staff on shift */}
+        {(effectiveActive === "Roster" || effectiveActive === "Attendance") && <LiveRatioCard classId={classId} canViewRoster={canViewRoster} />}
 
         {/* Active tab content */}
         {effectiveActive === "Roster" && (

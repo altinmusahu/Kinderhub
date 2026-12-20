@@ -27,10 +27,30 @@ export async function exportToExcelBuffer<T>(
   columns: ExcelColumn<T>[],
   options: { sheetName: string; title: string },
 ): Promise<Buffer> {
+  return exportSheetsToExcelBuffer([{ rows, columns, ...options }])
+}
+
+export type ExcelSheet<T> = { rows: T[]; columns: ExcelColumn<T>[]; sheetName: string; title: string }
+
+/** One workbook, one branded table per sheet. */
+export async function exportSheetsToExcelBuffer(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each sheet has its own row type
+  sheets: ExcelSheet<any>[],
+): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook()
   workbook.creator = "Kinderhub"
   workbook.created = new Date()
+  for (const sh of sheets) addTableSheet(workbook, sh.rows, sh.columns, sh)
+  const arrayBuffer = await workbook.xlsx.writeBuffer()
+  return Buffer.from(arrayBuffer)
+}
 
+function addTableSheet<T>(
+  workbook: ExcelJS.Workbook,
+  rows: T[],
+  columns: ExcelColumn<T>[],
+  options: { sheetName: string; title: string },
+): void {
   const sheet = workbook.addWorksheet(options.sheetName, {
     views: [{ state: "frozen", ySplit: 4 }],
   })
@@ -91,7 +111,4 @@ export async function exportToExcelBuffer<T>(
   const footerCell = sheet.getCell(footerRowIndex, 1)
   footerCell.value = `${rows.length} record${rows.length === 1 ? "" : "s"}`
   footerCell.font = { name: "Calibri", size: 10, italic: true, color: { argb: BRAND.ink400 } }
-
-  const arrayBuffer = await workbook.xlsx.writeBuffer()
-  return Buffer.from(arrayBuffer)
 }

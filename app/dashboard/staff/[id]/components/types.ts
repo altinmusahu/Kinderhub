@@ -1,3 +1,4 @@
+import type { Qualification } from "@/lib/ratio-engine"
 import type { UserById } from "@/app/api/modules/user/user.types"
 
 export type { UserById }
@@ -28,6 +29,9 @@ export type WorkTrackingRow = {
   department_id: string | null
   responsible_user_id: string | null
   department: { name: string } | null
+  qualification_level: Qualification | null
+  counts_toward_ratio: boolean
+  employment_percentage: number | null
 }
 
 export type SalaryRow = {

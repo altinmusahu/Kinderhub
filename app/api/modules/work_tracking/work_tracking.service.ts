@@ -1,6 +1,6 @@
 import { WorkTrackingRepository } from "./work_tracking.repository"
 import type { CreateWorkTrackingInput, UpdateWorkTrackingInput } from "./work_tracking.validation"
-import type { WorkTracking } from "./work_tracking.types"
+import type { CreateWorkTrackingDto, WorkTracking } from "./work_tracking.types"
 
 export const WorkTrackingService = {
   async getAll(tenantId: string): Promise<WorkTracking[]> {
@@ -17,7 +17,7 @@ export const WorkTrackingService = {
     return WorkTrackingRepository.findByUser(userId, tenantId)
   },
 
-  async create(input: CreateWorkTrackingInput): Promise<WorkTracking> {
+  async create(input: CreateWorkTrackingInput | CreateWorkTrackingDto): Promise<WorkTracking> {
     return WorkTrackingRepository.create(input)
   },
 

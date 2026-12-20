@@ -6,7 +6,7 @@ import { useState } from "react"
 import {
   LayoutDashboard, Users, UserSquare2, BookOpen,
   Receipt, MessageSquare, FileText, Calendar, Settings,
-  PanelLeftClose, PanelLeftOpen, X, Utensils, LogOut, ClipboardList,
+  PanelLeftClose, PanelLeftOpen, X, Utensils, LogOut, ClipboardList, CalendarClock,
 } from "lucide-react"
 import type { PermissionLevel, ResourceKey } from "@/lib/permissions/resources"
 import { initialsFromName } from "@/components/ui/helper"
@@ -41,6 +41,7 @@ const WORKSPACE_ITEMS = [
   { href: "/dashboard/families",  icon: Users,           label: "Families",  badge: "families" as const, resources: ["families"] },
   { href: "/dashboard/enrollment", icon: ClipboardList,  label: "Enrollment", badge: null,    resources: ["enrollment"] },
   { href: "/dashboard/staff",     icon: UserSquare2,     label: "Staff",     badge: "staff" as const,    resources: ["staff"] },
+  { href: "/dashboard/staff/roster", icon: CalendarClock, label: "Roster",   badge: null,      resources: ["roster"] },
   { href: "/dashboard/classes",   icon: BookOpen,        label: "Classes",   badge: "classes" as const,  resources: ["classes"] },
   { href: "/dashboard/food-menus", icon: Utensils,       label: "Food & menus", badge: null,   resources: ["food_supplies", "curriculum"] },
   { href: "/dashboard/billing",   icon: Receipt,         label: "Billing",   badge: 9,         resources: ["billing"] },
@@ -101,6 +102,9 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onMob
 
   const workspaceItems = WORKSPACE_ITEMS.filter((item) => isVisible(item.resources, permissions))
   const toolsItems = TOOLS_ITEMS.filter((item) => isVisible(item.resources, permissions))
+  const activeWorkspaceHref = workspaceItems
+    .filter(({ href }) => pathname === href || (href !== "/dashboard" && pathname.startsWith(`${href}/`)))
+    .reduce<string | null>((best, { href }) => (!best || href.length > best.length ? href : best), null)
 
   function handleNavClick() {
     onMobileClose?.()
@@ -174,7 +178,8 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onMob
         {showLabels && <div className="kh-sidebar-section-label">Workspace</div>}
         <nav className="kh-sidebar-nav">
           {workspaceItems.map(({ href, icon: Icon, label, badge: rawBadge }) => {
-            const active = pathname === href || (href !== "/dashboard" && pathname.startsWith(href))
+            // The longest matching link wins, so /dashboard/staff/roster highlights Roster, not Staff.
+            const active = href === activeWorkspaceHref
             const badge = resolveBadge(rawBadge, navCounts)
             return (
               <Link
