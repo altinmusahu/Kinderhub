@@ -2,10 +2,14 @@ import { supabaseAdmin } from "@/lib/supabase-admin"
 import type { SessionPayload } from "@/lib/auth"
 import type { PermissionLevel, ResourceKey } from "./resources"
 import { getOwnershipChecker, type DocumentSubject, type ClassScoped } from "./ownership"
+import { isChildProtectionLead } from "./child-protection"
 
 export type PermissionAction = "view" | "edit" | "full"
 
 async function getPermissionLevel(session: SessionPayload, resource: ResourceKey): Promise<PermissionLevel> {
+  // Never from role_permissions: the Owner and the named leads get "full", everyone else "none",
+  // whatever any role row says.
+  if (resource === "child_protection") return (await isChildProtectionLead(session)) ? "full" : "none"
   const { data: user, error: userError } = await supabaseAdmin
     .from("users")
     .select("role_id")

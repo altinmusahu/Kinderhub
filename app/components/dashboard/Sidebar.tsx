@@ -6,7 +6,7 @@ import { useState } from "react"
 import {
   LayoutDashboard, Users, UserSquare2, BookOpen,
   Receipt, MessageSquare, FileText, Calendar, Settings,
-  PanelLeftClose, PanelLeftOpen, X, Utensils, LogOut, ClipboardList, CalendarClock, ShieldCheck, Wallet,
+  PanelLeftClose, PanelLeftOpen, X, Utensils, LogOut, ClipboardList, CalendarClock, ShieldCheck, ShieldAlert, Flag, Wallet,
 } from "lucide-react"
 import type { PermissionLevel, ResourceKey } from "@/lib/permissions/resources"
 import { initialsFromName } from "@/components/ui/helper"
@@ -43,6 +43,8 @@ const WORKSPACE_ITEMS = [
   { href: "/dashboard/staff",     icon: UserSquare2,     label: "Staff",     badge: "staff" as const,    resources: ["staff"] },
   { href: "/dashboard/staff/roster", icon: CalendarClock, label: "Roster",   badge: null,      resources: ["roster"] },
   { href: "/dashboard/staff/compliance", icon: ShieldCheck, label: "Staff checks", badge: null, resources: ["staff_checks"] },
+  // Owner + named leads only (permissions.child_protection is set by the layout, never by a role).
+  { href: "/dashboard/child-protection", icon: ShieldAlert, label: "Child protection", badge: null, resources: ["child_protection"] },
   { href: "/dashboard/classes",   icon: BookOpen,        label: "Classes",   badge: "classes" as const,  resources: ["classes"] },
   { href: "/dashboard/food-menus", icon: Utensils,       label: "Food & menus", badge: null,   resources: ["food_supplies", "curriculum"] },
   { href: "/dashboard/billing",   icon: Receipt,         label: "Billing",   badge: 9,         resources: ["billing"] },
@@ -53,6 +55,8 @@ const WORKSPACE_ITEMS = [
 
 const TOOLS_ITEMS = [
   { href: "/dashboard/calendar", icon: Calendar, label: "Calendar", resources: ["calendar"] },
+  // Every staff member can report a concern (write-only).
+  { href: "/dashboard/report-concern", icon: Flag, label: "Report a concern", resources: null },
   { href: "/dashboard/settings", icon: Settings, label: "Settings", resources: ["settings"] },
 ] satisfies { href: string; icon: typeof Calendar; label: string; resources: ResourceKey[] | null }[]
 

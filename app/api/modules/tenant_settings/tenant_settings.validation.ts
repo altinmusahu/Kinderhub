@@ -1,6 +1,7 @@
 import { DEFAULT_PURPOSES } from "@/lib/consent"
 import { catalogSchema } from "../kid_consents/kid_consents.validation"
 import { z } from "zod"
+import { DEFAULT_KESB_CONTACTS, DEFAULT_LEADS, kesbContactsSettingSchema, leadsSettingSchema } from "@/lib/child-protection"
 import { ratioRulesSchema } from "../ratio/ratio.validation"
 import { DEFAULT_RATIO_RULES } from "@/lib/ratio-engine"
 import { complianceRulesSchema } from "../staff_compliance/staff_compliance.validation"
@@ -93,6 +94,19 @@ export const TENANT_SETTINGS = {
   "billing.dunning": {
     schema: dunningSettingsSchema,
     default: DEFAULT_DUNNING,
+  },
+  /**
+   * Child protection: the users who, besides the Owner, may read and work on concerns
+   * (lib/permissions/child-protection.ts). Only the Owner may change it. User ids only.
+   */
+  "child_protection.leads": {
+    schema: leadsSettingSchema,
+    default: DEFAULT_LEADS,
+  },
+  /** Child protection: the KESB to contact, one per location (authority, address, phone, email). */
+  "child_protection.kesb_contacts": {
+    schema: kesbContactsSettingSchema,
+    default: DEFAULT_KESB_CONTACTS,
   },
 } as const satisfies Record<string, { schema: z.ZodType; default: unknown }>
 

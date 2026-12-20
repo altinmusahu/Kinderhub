@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { isResourceKey } from "@/lib/permissions/resources"
+import { isResourceKey, isRestrictedResource } from "@/lib/permissions/resources"
 
 export const createRoleSchema = z.object({
   tenant_id: z.string().min(1, "tenant is required"),
@@ -17,6 +17,9 @@ export const permissionLevelSchema = z.enum(["none", "view", "edit", "full", "ow
 export const permissionInputSchema = z.object({
   resource: z.string().refine(isResourceKey, "Unknown resource"),
   level: permissionLevelSchema,
+}).refine((p) => !isRestrictedResource(p.resource) || p.level === "none", {
+  // Child protection: the Owner names the leads under Child protection → Setup; no role grants it.
+  message: "Child protection access can't be given through a role", path: ["level"],
 })
 
 export const upsertPermissionsSchema = z.array(permissionInputSchema)

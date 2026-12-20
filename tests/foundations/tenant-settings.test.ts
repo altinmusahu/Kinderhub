@@ -89,6 +89,8 @@ describe("TenantSettingsService.getAll", () => {
       billing: DEFAULT_BILLING_SETTINGS,
       "billing.rules": DEFAULT_BILLING_RULES,
       "billing.dunning": DEFAULT_DUNNING,
+      "child_protection.leads": { user_ids: [] },
+      "child_protection.kesb_contacts": { contacts: [] },
     })
   })
 })

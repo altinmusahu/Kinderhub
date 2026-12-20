@@ -4,6 +4,7 @@ const ROUTES: Record<string, (id: string) => string> = {
   family: (id) => `/dashboard/families/${id}`,
   class: (id) => `/dashboard/classes/${id}`,
   incident: (id) => `/dashboard/incidents/${id}`,
+  concern: (id) => `/dashboard/child-protection/${id}`,
 }
 
 export function notificationHref(entityType: string | null, entityId: string | null): string | null {

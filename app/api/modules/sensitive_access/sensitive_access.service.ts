@@ -23,6 +23,11 @@ export const SensitiveAccessService = {
     return SensitiveAccessRepository.findForKid(tenantId, kidId, limit)
   },
 
+  /** One child-protection concern's access log (newest first). Callers check child_protection access. */
+  async listForConcern(tenantId: string, concernId: string, limit = 200): Promise<SensitiveAccessEntry[]> {
+    return SensitiveAccessRepository.findForConcern(tenantId, concernId, limit)
+  },
+
   /** A staff member's check access log (newest first). Callers check permission (staff_checks full). */
   async listForStaff(tenantId: string, staffId: string, limit = 200): Promise<SensitiveAccessEntry[]> {
     return SensitiveAccessRepository.findForStaff(tenantId, staffId, limit)

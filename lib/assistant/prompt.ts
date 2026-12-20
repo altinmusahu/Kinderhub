@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk"
-import { RESOURCES, type PermissionLevel, type ResourceKey } from "@/lib/permissions/resources"
+import { RESOURCES, isRestrictedResource, type PermissionLevel, type ResourceKey } from "@/lib/permissions/resources"
 import { renderKnowledgeForPrompt } from "./knowledge"
 
 // Block 1 — static instructions (part of the cached prefix).
@@ -41,7 +41,8 @@ export type UserPromptContext = {
 // Block 3 — per-request user context (NOT cached). Role name and access levels only — never
 // tenant records, names of children, salary amounts, etc.
 export function renderUserContext(ctx: UserPromptContext): string {
-  const rows = RESOURCES.map((r) => `- ${r.key} (${r.label}): ${ctx.levels[r.key] ?? "none"}`)
+  // Restricted resources (child protection) are never mentioned to the model, not even as "none".
+  const rows = RESOURCES.filter((r) => !isRestrictedResource(r.key)).map((r) => `- ${r.key} (${r.label}): ${ctx.levels[r.key] ?? "none"}`)
   return [
     "# Current user",
     `Role: ${ctx.roleName ?? "no role assigned"}`,

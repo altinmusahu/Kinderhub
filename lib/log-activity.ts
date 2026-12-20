@@ -116,3 +116,27 @@ export async function logActivity(
     // Activity logging must never crash the main request
   }
 }
+
+/**
+ * The only activity a child-protection record ever produces: the fixed line "Restricted record
+ * updated". No child, no reporter, no category, no metadata, no executor (who reported a concern is
+ * itself sensitive; the D6 access log records who did what, readable only by the Owner / leads).
+ * entity_id is the concern id: opaque, and no detail page resolves it.
+ */
+export async function logRestrictedActivity(session: { tenant_id: string }, concernId: string): Promise<void> {
+  try {
+    await ActivitiesService.create({
+      executor_id: null,
+      activity: RESTRICTED_ACTIVITY_TEXT,
+      tenant_id: session.tenant_id,
+      entity_type: "Restricted record",
+      entity_id: concernId,
+      action: "updated",
+      metadata: null,
+    })
+  } catch {
+    // Activity logging must never crash the main request
+  }
+}
+
+export const RESTRICTED_ACTIVITY_TEXT = "Restricted record updated"

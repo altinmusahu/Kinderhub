@@ -11,6 +11,7 @@ export type Query = {
   or?: string
   is?: Record<string, unknown>
   gt?: Record<string, unknown>
+  neq?: Record<string, unknown>
   options?: unknown
 }
 export type Resolver = (q: Query) => { data: unknown; error: null | { message: string } }
@@ -34,6 +35,7 @@ export function fakeSupabase(resolve: Resolver) {
         contains(col: string, v: unknown) { (q.contains ??= {})[col] = v; return b },
         is(col: string, v: unknown) { (q.is ??= {})[col] = v; return b },
         gt(col: string, v: unknown) { (q.gt ??= {})[col] = v; return b },
+        neq(col: string, v: unknown) { (q.neq ??= {})[col] = v; return b },
         not() { return b }, order() { return b }, limit() { return b },
         or(filter: string) { q.or = filter; return b },
         gte() { return b }, lte() { return b }, ilike() { return b }, range() { return b },

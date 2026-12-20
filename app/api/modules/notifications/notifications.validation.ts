@@ -7,6 +7,8 @@ export const NOTIFICATION_TYPES = [
   "compliance_due", "compliance_digest",
   // Daily billing job: reminders sent today (counts only).
   "billing_reminders",
+  // Child protection: a concern was submitted. Fixed text, never the child or the category.
+  "child_protection",
 ] as const
 export type NotificationType = typeof NOTIFICATION_TYPES[number]
 

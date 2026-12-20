@@ -7,6 +7,10 @@ export const RESOURCES = [
   // Every view/edit/export is logged. No "own only": staff must not edit their own checks.
   { key: "staff_checks", label: "Staff checks" },
   { key: "payroll", label: "Payroll" },
+  // Restricted (D6): child-protection concerns. Never granted through roles (role_permissions
+  // stays "none", DB check): the Owner and the leads in tenant_settings 'child_protection.leads'
+  // only — see lib/permissions/child-protection.ts. Read-only row in the permission matrix.
+  { key: "child_protection", label: "Child protection" },
   { key: "classes", label: "Classes" },
   // Sensitive (nFADP): allergies, medication, medical notes. Every view/edit/export is logged.
   { key: "kid_health", label: "Child health" },
@@ -29,6 +33,18 @@ export const RESOURCES = [
 ] as const
 
 export type ResourceKey = typeof RESOURCES[number]["key"]
+
+/**
+ * Resources no role can grant: their level comes from elsewhere (see can.ts), the permission
+ * matrix shows them read-only, the roles API refuses any level but "none", and they are left out
+ * of the AI assistant's context.
+ */
+export const RESTRICTED_RESOURCES = ["child_protection"] as const satisfies readonly ResourceKey[]
+export type RestrictedResource = typeof RESTRICTED_RESOURCES[number]
+
+export function isRestrictedResource(resource: string): resource is RestrictedResource {
+  return (RESTRICTED_RESOURCES as readonly string[]).includes(resource)
+}
 export type PermissionLevel = "none" | "view" | "edit" | "full" | "own_only"
 
 // Resources where "own_only" means a direct ownership match (e.g. classes.lead_user_id / staff.id

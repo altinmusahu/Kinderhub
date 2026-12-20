@@ -1,6 +1,6 @@
 "use client"
 
-import { RESOURCES, PERMISSION_LEVELS, supportsOwnOnly, type PermissionLevel, type ResourceKey } from "@/lib/permissions/resources"
+import { RESOURCES, PERMISSION_LEVELS, isRestrictedResource, supportsOwnOnly, type PermissionLevel, type ResourceKey } from "@/lib/permissions/resources"
 import type { RoleWithPermissions } from "@/app/api/modules/roles/roles.types"
 
 export const LEVEL_STYLE: Record<PermissionLevel, { bg: string; color: string; dot: string; label: string }> = {
@@ -100,7 +100,15 @@ export function PermissionMatrix({
           </tr>
         </thead>
         <tbody>
-          {RESOURCES.map(res => (
+          {RESOURCES.map(res => isRestrictedResource(res.key) ? (
+            // Child protection: no role grants it. Owner + the leads named under Child protection → Setup.
+            <tr key={res.key}>
+              <td style={{ fontWeight: 500, color: "var(--kh-ink-800)", whiteSpace: "nowrap", fontSize: 12.5 }}>{res.label}</td>
+              <td colSpan={Math.max(roles.length, 1)} style={{ fontSize: 11.5, color: "var(--kh-ink-500)" }}>
+                Not set by role: the Owner and the named child-protection leads only (Child protection → Setup).
+              </td>
+            </tr>
+          ) : (
             <tr key={res.key}>
               <td style={{ fontWeight: 500, color: "var(--kh-ink-800)", whiteSpace: "nowrap", fontSize: 12.5 }}>{res.label}</td>
               {roles.map(role => (

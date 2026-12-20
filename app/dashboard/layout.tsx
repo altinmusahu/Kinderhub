@@ -6,6 +6,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin"
 import { UserProfilesService } from "@/app/api/modules/user_profiles/user_profiles.service"
 import { UserProfilesRepository } from "@/app/api/modules/user_profiles/user_profiles.repository"
 import { RESOURCES, type PermissionLevel, type ResourceKey } from "@/lib/permissions/resources"
+import { isChildProtectionLead } from "@/lib/permissions/child-protection"
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const { items, error } = await fetchActivityItems()
@@ -47,6 +48,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       if (row.resource in permissions) permissions[row.resource as ResourceKey] = row.level as PermissionLevel
     }
   }
+  // Never from a role: the Owner and the named child-protection leads only.
+  permissions.child_protection = (await isChildProtectionLead(session).catch(() => false)) ? "full" : "none"
 
   return (
     <DashboardShell activityItems={items} activityError={error} currentUser={currentUser} permissions={permissions} navCounts={navCounts}>
