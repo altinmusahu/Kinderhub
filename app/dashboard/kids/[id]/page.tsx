@@ -6,6 +6,7 @@ import { verifyToken, cookieName } from "@/lib/auth"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { can, getMyPermissionLevel } from "@/lib/permissions/can"
 import { canEditKidCare, canViewKid, kidHealthAccess } from "@/lib/permissions/kid-access"
+import { canViewIncidentsOf } from "@/lib/permissions/incident-access"
 import { KidsService } from "@/app/api/modules/kids/kids.service"
 import { KidCareService } from "@/app/api/modules/kid_care/kid_care.service"
 import { KidCareRepository } from "@/app/api/modules/kid_care/kid_care.repository"
@@ -36,7 +37,7 @@ export default async function KidProfilePage({ params }: { params: Promise<{ id:
   if (!(await canViewKid(session, ref))) return <AccessDenied />
 
   const attendanceLevel = await getMyPermissionLevel(session, "attendance")
-  const [health, careEdit, restrictions, diet, guardians, docsView, docsEdit, attendance] = await Promise.all([
+  const [health, careEdit, restrictions, diet, guardians, docsView, docsEdit, attendance, incidents] = await Promise.all([
     kidHealthAccess(session, ref),
     canEditKidCare(session, ref),
     KidCareService.getRestrictions(session.tenant_id, kid.id),
@@ -45,6 +46,7 @@ export default async function KidProfilePage({ params }: { params: Promise<{ id:
     can(session, "documents", "view", { kid_id: kid.id }),
     can(session, "documents", "edit", { kid_id: kid.id }),
     kid.class_id ? can(session, "attendance", "view", kid.class_id) : Promise.resolve(attendanceLevel !== "none" && attendanceLevel !== "own_only"),
+    canViewIncidentsOf(session, kid.class_id),
   ])
 
   // Witness picker for medication records: names only, and only for people who can record doses.
@@ -109,7 +111,7 @@ export default async function KidProfilePage({ params }: { params: Promise<{ id:
           guardians={guardians.map((g) => ({ id: g.id, name: g.name, phone_number: g.phone_number }))}
           staff={staff}
           viewerId={session.sub}
-          access={{ health: health.view, attendance, documents: docsView, documentsEdit: docsEdit, careEdit }}
+          access={{ health: health.view, attendance, incidents, documents: docsView, documentsEdit: docsEdit, careEdit }}
         />
       </div>
     </div>

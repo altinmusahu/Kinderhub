@@ -6,6 +6,9 @@ export const RESOURCES = [
   { key: "kid_health", label: "Child health" },
   { key: "attendance", label: "Attendance" },
   { key: "incidents", label: "Incidents" },
+  // Sensitive (nFADP): health details of injury / illness / allergy-reaction / medication-error
+  // incidents. Every view/edit/export is logged.
+  { key: "incident_health", label: "Incident health details" },
   { key: "curriculum", label: "Curriculum & Checklist" },
   { key: "hub", label: "Class Hub" },
   { key: "documents", label: "Documents" },
@@ -24,7 +27,7 @@ export type PermissionLevel = "none" | "view" | "edit" | "full" | "own_only"
 // equal to the logged-in user), selectable from the Roles & Permissions UI. Other resources may
 // still resolve "own_only" internally (derived via a class/kid lookup, e.g. curriculum, incidents)
 // for roles configured before this restriction, but that level is no longer offered as a new choice.
-export const OWN_ONLY_RESOURCES: ResourceKey[] = ["classes", "staff", "kid_health"]
+export const OWN_ONLY_RESOURCES: ResourceKey[] = ["classes", "staff", "kid_health", "incident_health"]
 
 export function supportsOwnOnly(resource: ResourceKey): boolean {
   return OWN_ONLY_RESOURCES.includes(resource)

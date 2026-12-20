@@ -13,6 +13,8 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
 
     const document = await DocumentsService.getById(documentId, session.tenant_id)
     if (!document) return NextResponse.json({ error: "Document not found" }, { status: 404 })
+    // Attachments of a record (e.g. an incident) follow that record's permissions: remove them there.
+    if (document.entity_type) return NextResponse.json({ error: "Document not found" }, { status: 404 })
 
     const allowed = await can(session, "documents", "full", {
       kid_id: document.kid_id,

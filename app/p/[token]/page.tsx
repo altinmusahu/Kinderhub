@@ -4,6 +4,7 @@ import { ParentActionTokensService } from "@/app/api/modules/parent_action_token
 import type { ParentActionPurpose } from "@/app/api/modules/parent_action_tokens/parent_action_tokens.validation"
 import type { ParentActionToken } from "@/app/api/modules/parent_action_tokens/parent_action_tokens.types"
 import { LinkUnavailable } from "./LinkUnavailable"
+import { IncidentAckPage } from "./IncidentAckPage"
 
 // Public: a parent opens a link from an email. No login; the token is the credential.
 // Opening the page only checks the token (link previews and scanners also open it); a later
@@ -17,8 +18,10 @@ export const metadata: Metadata = {
 
 type PurposePage = (props: { token: string; record: ParentActionToken }) => ReactNode | Promise<ReactNode>
 
-/** One page per purpose. Added by later tasks (contract signing, incident acknowledgement, consent). */
-const PURPOSE_PAGES: Partial<Record<ParentActionPurpose, PurposePage>> = {}
+/** One page per purpose. Contract signing and consent come in later tasks. */
+const PURPOSE_PAGES: Partial<Record<ParentActionPurpose, PurposePage>> = {
+  incident_ack: ({ token }) => <IncidentAckPage token={token} />,
+}
 
 export default async function ParentLinkPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params

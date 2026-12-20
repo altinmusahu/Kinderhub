@@ -21,6 +21,7 @@ export const DEFAULT_ROLES: DefaultRole[] = [
       kid_health: "full",
       attendance: "full",
       incidents: "full",
+      incident_health: "full",
       curriculum: "full",
       hub: "full",
       documents: "full",
@@ -44,6 +45,7 @@ export const DEFAULT_ROLES: DefaultRole[] = [
       kid_health: "full",
       attendance: "full",
       incidents: "full",
+      incident_health: "full",
       curriculum: "full",
       hub: "full",
       documents: "full",
@@ -67,6 +69,7 @@ export const DEFAULT_ROLES: DefaultRole[] = [
       kid_health: "own_only", // view + edit, children in their own classes
       attendance: "own_only", // full (own_only)
       incidents: "own_only",  // full (own_only)
+      incident_health: "own_only", // view + edit, incidents in their own classes
       curriculum: "own_only", // full (own_only)
       hub: "own_only",        // full (own_only)
       documents: "own_only",  // view (own_only)
@@ -90,6 +93,7 @@ export const DEFAULT_ROLES: DefaultRole[] = [
       kid_health: "view",     // only children in classes they can open
       attendance: "own_only", // edit (own_only)
       incidents: "own_only",  // edit (own_only)
+      incident_health: "own_only", // first responders: view + edit, own classes
       curriculum: "own_only", // view (own_only)
       hub: "own_only",        // edit (own_only)
       documents: "own_only",  // view (own_only)
@@ -113,6 +117,7 @@ export const DEFAULT_ROLES: DefaultRole[] = [
       kid_health: "none",
       attendance: "none",
       incidents: "none",
+      incident_health: "none",
       curriculum: "none",
       hub: "none",
       documents: "none",

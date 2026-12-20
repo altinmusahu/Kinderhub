@@ -320,23 +320,38 @@ Data table of kid attendance
 
 ## Table `incidents`
 
-Data table that has incidents registered
+One row per incident. Extended (not replaced) by `20261220130000_incidents_workflow_columns.sql`; type/severity normalised by `20261220130100`. Module: `app/api/modules/incidents/`. Text values are validated with Zod; legacy values are also normalised on read.
 
 ### Columns
 
 | Name | Type | Constraints |
 |------|------|-------------|
 | `id` | `uuid` | Primary |
+| `tenant_id` | `uuid` | FK → `tenants(id)` |
 | `kid_id` | `uuid` |  |
+| `class_id` | `uuid` | Nullable, FK → `classes(id)` on delete set null. Backfilled from the child's class at migration time |
 | `reported_by` | `uuid` |  |
-| `incident_type` | `text` |  |
-| `description` | `text` |  |
-| `action_taken` | `text` |  Nullable |
-| `parent_notified` | `bool` |  |
-| `notified_at` | `timestamptz` |  |
-| `severity` | `text` |  |
-| `tenant_id` | `uuid` |  |
+| `incident_type` | `text` | `injury, illness, behaviour, allergy_reaction, medication_error, near_miss, other`. The first four are **health types** |
+| `severity` | `text` | `minor, moderate, serious` |
+| `status` | `text` | NOT NULL default `'submitted'`. `draft, submitted, reviewed, acknowledged, closed` |
+| `occurred_at` | `timestamptz` | NOT NULL default `now()` (backfilled from `created_at`) |
+| `location_text`, `witnesses_text` | `text` | Nullable |
+| `description` | `text` | Health detail* |
+| `action_taken`, `first_aid_given`, `follow_up_notes` | `text` | Nullable. Health detail* |
+| `follow_up_needed` | `bool` | NOT NULL default `false` |
+| `parent_notified` | `bool` | Kept in step with `notified_at` (legacy) |
+| `notified_at` | `timestamptz` | **Nullable** (was NOT NULL): set when a parent is notified |
+| `notified_method` | `text` | Nullable. `in_person, phone, app, email` |
+| `reviewed_by` / `reviewed_at` | `uuid` / `timestamptz` | Nullable. FK → `users(id)` on delete set null |
+| `parent_ack_at` | `timestamptz` | Nullable |
+| `parent_ack_by_parent_id` | `uuid` | Nullable, FK → `parents(id)` on delete set null |
+| `parent_ack_comment` | `text` | Nullable. Health detail* |
 | `created_at` | `date` |  |
+| `updated_at` | `timestamptz` | default `now()` |
+
+\* On **health types**, these fields are sensitive (resource `incident_health`, D6): returned only with `incident_health` view, every view / edit / export logged in `sensitive_data_access_log` (contexts `class_incidents`, `kid_incidents`, `incident_report`); otherwise `null` with `details_hidden: true`. Never in exports or AI calls; activity and notification texts name only the child.
+
+**Workflow** (`IncidentsService`, enforced with a conditional UPDATE on `status`): `draft → submitted → reviewed` (class lead teacher or `incidents: full`) `→ parent notified` (sets `notified_*`, issues a `parent_action_tokens` link, purpose `incident_ack`, 14 days, single use) `→ acknowledged` (parent on `/p/<token>`: "I have read this report" + comment) `→ closed` (reviewer). Report fields are editable while draft/submitted; follow-up fields until closed; delete only before review. On submit, `serious`, `allergy_reaction` and `medication_error` notify the Owner and Admin roles (`notifications`, type `incident_review`). Attachments: `documents` with `entity_type = 'incident'` and no kid/family/class subject (so they never appear in other document lists); `DELETE /api/documents/:id` refuses them. Printable report: `/dashboard/incidents/[id]` (browser print → PDF).
 
 ## Table `contract_templates`
 

@@ -15,6 +15,7 @@ import TakeAttendanceButton from "./TakeAttendanceButton"
 import MobileMenuButton from "@/app/components/dashboard/MobileMenuButton"
 import { KhTooltip } from "@/components/ui/KhTooltip"
 import { AccessDenied } from "@/app/components/dashboard/AccessDenied"
+import { incidentHealthAccessForClass } from "@/lib/permissions/incident-access"
 import { can } from "@/lib/permissions/can"
 import { ClassEnrollmentService } from "@/app/api/modules/class_enrollment/class_enrollment.service"
 
@@ -95,7 +96,7 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ id
   let canEditAttendance = false
   let canViewIncidents = false
   let canEditIncidents = false
-  let canDeleteIncidents = false
+  let canEditIncidentHealth = false
   let canViewCurriculum = false
   let canEditCurriculum = false
   let canDeleteCurriculum = false
@@ -110,7 +111,7 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ id
     canEditAttendance = await can(session, "attendance", "edit", id)
     canViewIncidents = await can(session, "incidents", "view", { class_id: id })
     canEditIncidents = await can(session, "incidents", "edit", { class_id: id })
-    canDeleteIncidents = await can(session, "incidents", "full", { class_id: id })
+    canEditIncidentHealth = (await incidentHealthAccessForClass(session, id)).edit
     canViewCurriculum = await can(session, "curriculum", "view", id)
     canEditCurriculum = await can(session, "curriculum", "edit", id)
     canDeleteCurriculum = await can(session, "curriculum", "full", id)
@@ -237,7 +238,7 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ id
         classId={id}
         canViewIncidents={canViewIncidents}
         canEditIncidents={canEditIncidents}
-        canDeleteIncidents={canDeleteIncidents}
+        canEditIncidentHealth={canEditIncidentHealth}
         canViewCurriculum={canViewCurriculum}
         canEditCurriculum={canEditCurriculum}
         canDeleteCurriculum={canDeleteCurriculum}

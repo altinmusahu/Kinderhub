@@ -10,8 +10,9 @@ import { HealthTab } from "./components/HealthTab"
 import { PickupTab } from "./components/PickupTab"
 import { AttendanceHistoryTab } from "./components/AttendanceHistoryTab"
 import { ActivityList } from "./components/ActivityList"
+import { KidIncidentsTab } from "./components/IncidentsTab"
 
-const TABS = ["Overview", "Health", "Pickup & contacts", "Attendance", "Documents", "Activity"] as const
+const TABS = ["Overview", "Health", "Pickup & contacts", "Attendance", "Incidents", "Documents", "Activity"] as const
 type Tab = typeof TABS[number]
 
 type Person = { id: string; name: string }
@@ -22,11 +23,11 @@ export default function KidTabs(props: {
   guardians: (Person & { phone_number: string | null })[]
   staff: Person[]
   viewerId: string
-  access: { health: boolean; attendance: boolean; documents: boolean; documentsEdit: boolean; careEdit: boolean }
+  access: { health: boolean; attendance: boolean; incidents: boolean; documents: boolean; documentsEdit: boolean; careEdit: boolean }
 }) {
   const { kid, access } = props
   const visible = TABS.filter((t) =>
-    (t !== "Health" || access.health) && (t !== "Attendance" || access.attendance) && (t !== "Documents" || access.documents))
+    (t !== "Health" || access.health) && (t !== "Attendance" || access.attendance) && (t !== "Incidents" || access.incidents) && (t !== "Documents" || access.documents))
   const searchParams = useSearchParams()
   const requested = matchTab(TABS, searchParams.get("tab")) ?? "Overview"
   const [tab, setTab] = useState<Tab>(visible.includes(requested) ? requested : "Overview")
@@ -51,6 +52,7 @@ export default function KidTabs(props: {
         {tab === "Health" && access.health && <HealthTab kidId={kid.id} kidName={kid.name} guardians={props.guardians} staff={props.staff} viewerId={props.viewerId} />}
         {tab === "Pickup & contacts" && <PickupTab kidId={kid.id} kidName={kid.name} />}
         {tab === "Attendance" && access.attendance && <AttendanceHistoryTab kidId={kid.id} />}
+        {tab === "Incidents" && access.incidents && <KidIncidentsTab kidId={kid.id} />}
         {tab === "Documents" && access.documents && <DocumentsTab kidId={kid.id} title={`${kid.name}'s documents`} canEdit={access.documentsEdit} />}
         {tab === "Activity" && <ActivityList kidId={kid.id} />}
       </div>

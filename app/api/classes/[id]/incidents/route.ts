@@ -1,47 +1,37 @@
 import { NextRequest, NextResponse } from "next/server"
-import { ZodError } from "zod"
 import { getTenant } from "@/lib/get-tenant"
+import { logActivity } from "@/lib/log-activity"
 import { IncidentsService } from "@/app/api/modules/incidents/incidents.service"
-import { createIncidentSchema } from "@/app/api/modules/incidents/incidents.validation"
-import { can } from "@/lib/permissions/can"
+import { classIncidentPerms } from "@/app/api/modules/incidents/incidents.access"
+import { incidentErrorResponse, readJson } from "./_shared"
 
 type Params = { params: Promise<{ id: string }> }
 
+// GET /api/classes/:id/incidents — the class's incidents. Health details of health-type incidents
+// only with incident_health (logged); otherwise they come back null with details_hidden.
 export async function GET(_req: NextRequest, { params }: Params) {
   try {
     const session = await getTenant()
     const { id } = await params
-
-    const allowed = await can(session, "incidents", "view", { class_id: id })
-    if (!allowed) return NextResponse.json({ error: "You don't have permission to view incidents for this class" }, { status: 403 })
-
-    const incidents = await IncidentsService.getByClassId(session.tenant_id, id)
-    return NextResponse.json(incidents)
-  } catch (error) {
-    const status = error instanceof Error && error.message === "Unauthorized" ? 401 : 500
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Error" }, { status })
+    const p = await classIncidentPerms(session, id)
+    if (!p.canView) return NextResponse.json({ error: "You don't have permission to view incidents for this class" }, { status: 403 })
+    return NextResponse.json(await IncidentsService.listForClass({ tenantId: session.tenant_id, userId: session.sub }, id, p))
+  } catch (e) {
+    return incidentErrorResponse(e, "Failed to load incidents")
   }
 }
 
+// POST /api/classes/:id/incidents — report an incident (submit: false saves a draft).
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const session = await getTenant()
     const { id } = await params
-
-    const allowed = await can(session, "incidents", "edit", { class_id: id })
-    if (!allowed) return NextResponse.json({ error: "You don't have permission to report incidents for this class" }, { status: 403 })
-
-    const body = await req.json()
-    const parsed = createIncidentSchema.parse({
-      ...body,
-      tenant_id: session.tenant_id,
-      reported_by: session.sub,
-    })
-    const incident = await IncidentsService.create(parsed)
+    const p = await classIncidentPerms(session, id)
+    if (!p.canEdit) return NextResponse.json({ error: "You don't have permission to report incidents for this class" }, { status: 403 })
+    const incident = await IncidentsService.create({ tenantId: session.tenant_id, userId: session.sub }, id, (await readJson(req)) as never, p)
+    logActivity(session, "added", "Incident", incident.kid_name ?? undefined, { id: incident.id }, { action: incident.status === "draft" ? "drafted" : "submitted" })
     return NextResponse.json(incident, { status: 201 })
-  } catch (error) {
-    if (error instanceof ZodError) return NextResponse.json({ error: error.issues[0]?.message ?? "Validation error" }, { status: 400 })
-    const status = error instanceof Error && error.message === "Unauthorized" ? 401 : 500
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Error" }, { status })
+  } catch (e) {
+    return incidentErrorResponse(e, "Failed to report incident")
   }
 }

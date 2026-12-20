@@ -591,7 +591,7 @@ export default function ClassTabs({
   classId,
   canViewIncidents,
   canEditIncidents,
-  canDeleteIncidents,
+  canEditIncidentHealth,
   canViewCurriculum,
   canEditCurriculum,
   canDeleteCurriculum,
@@ -608,7 +608,7 @@ export default function ClassTabs({
   classId: string
   canViewIncidents: boolean
   canEditIncidents: boolean
-  canDeleteIncidents: boolean
+  canEditIncidentHealth: boolean
   canViewCurriculum: boolean
   canEditCurriculum: boolean
   canDeleteCurriculum: boolean
@@ -670,7 +670,7 @@ export default function ClassTabs({
         {effectiveActive === "Schedule" && <ScheduleTab cls={cls} />}
 
         {effectiveActive === "Attendance"  && <AttendanceTab classId={classId} />}
-        {effectiveActive === "Incidents"   && canViewIncidents && <IncidentsTab classId={classId} roster={roster} readOnly={!canEditIncidents} canDelete={canDeleteIncidents} />}
+        {effectiveActive === "Incidents"   && canViewIncidents && <IncidentsTab classId={classId} roster={roster} readOnly={!canEditIncidents} canEditHealth={canEditIncidentHealth} />}
         {effectiveActive === "Curriculum"  && canViewCurriculum && <CurriculumTab classId={classId} readOnly={!canEditCurriculum} canDelete={canDeleteCurriculum} />}
         {effectiveActive === "Checklist"   && canViewCurriculum && <ChecklistTab classId={classId} readOnly={!canEditCurriculum} canDelete={canDeleteCurriculum} />}
         {effectiveActive === "Progress"    && <ProgressTab classId={classId} />}

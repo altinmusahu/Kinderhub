@@ -19,6 +19,18 @@ export async function isClassLeadOrAssistant(session: SessionPayload, classId: s
   return data.lead_user_id === session.sub || data.assistant_user_id === session.sub
 }
 
+/** Is the caller the lead teacher of this class (not the assistant)? Incident reviewers. */
+export async function isClassLead(session: SessionPayload, classId: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin
+    .from("classes")
+    .select("lead_user_id")
+    .eq("id", classId)
+    .eq("tenant_id", session.tenant_id)
+    .maybeSingle()
+  if (error) throw new Error(error.message)
+  return !!data && data.lead_user_id === session.sub
+}
+
 export async function isKidInOwnClass(session: SessionPayload, kidId: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin
     .from("kids")
@@ -123,6 +135,12 @@ const OWNERSHIP_CHECKERS: Partial<Record<ResourceKey, OwnershipChecker>> = {
 
   // kid_health is passed the kid's id. Prefer lib/permissions/kid-access.ts over can() for it.
   kid_health: async (session, arg) => isKidInOwnClass(session, asId(arg)),
+  // incident_health is passed { class_id } (the incident's class). Prefer
+  // lib/permissions/incident-access.ts over can() for it.
+  incident_health: async (session, arg) => {
+    if (typeof arg === "object" && "class_id" in arg && arg.class_id) return isClassLeadOrAssistant(session, arg.class_id)
+    return isKidInOwnClass(session, asId(arg))
+  },
 
   staff: async (session, arg) => asId(arg) === session.sub,
 

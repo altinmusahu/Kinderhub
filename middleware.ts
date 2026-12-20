@@ -8,6 +8,8 @@ const PUBLIC_API_PATHS = [
   "/api/tenant_subscriptions",
   "/api/checkout",
   "/api/webhooks/stripe",
+  // Parent links: the token in the body is the credential (single use, expires).
+  "/api/parent-actions/",
 ]
 
 export async function middleware(req: NextRequest) {
