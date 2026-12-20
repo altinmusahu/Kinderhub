@@ -777,3 +777,60 @@ Not health data: readable by anyone who can see the child, editable with `famili
 - **`billing.tenant_id`, `family_checklist_progress.tenant_id`** added (NOT NULL, FK), filled from the family / child; every query filters on them.
 - **`parents.personal_number`** nullable (optional "External reference"; never an AHV number — Zod).
 - **`kids.allergy` / `kids.special`**: copied into `kid_medical_notes` and emptied; dropped by `20261220190000_drop_legacy.sql` (not yet run).
+
+## Shared building blocks (20 Dec 2026, `20261220110000`–`110400`)
+
+All additive. Run the migrations **before** deploying the code: the code writes `activities.action` / `metadata` and reads the new tables.
+
+### Table `tenant_settings` (`20261220110000`)
+
+| Name | Type | Constraints |
+|------|------|-------------|
+| `id` | `uuid` | Primary, default `gen_random_uuid()` |
+| `tenant_id` | `uuid` | NOT NULL, FK → `tenants(id)` |
+| `key` | `text` | NOT NULL. A key of `TENANT_SETTINGS` (`app/api/modules/tenant_settings/tenant_settings.validation.ts`) |
+| `value` | `jsonb` | NOT NULL. Validated with that key's Zod schema |
+| `updated_by` | `uuid` | Nullable, FK → `users(id)` on delete set null |
+| `updated_at` | `timestamptz` | default `now()` |
+
+`UNIQUE (tenant_id, key)`. Read through `TenantSettingsService.get(tenantId, key)` (typed): a missing row, or a stored value that no longer matches the schema, returns the default from code, so new keys need no seeding. `set()` validates the whole value; callers check the `settings` permission. Keys today: `parent_links` (`ttl_hours`, default 72), `notifications` (`email_enabled`, default false).
+
+### Table `notifications` (`20261220110100`)
+
+| Name | Type | Constraints |
+|------|------|-------------|
+| `id` | `uuid` | Primary |
+| `tenant_id` | `uuid` | NOT NULL, FK → `tenants(id)` |
+| `user_id` | `uuid` | Nullable, FK → `users(id)` on delete cascade |
+| `role_id` | `uuid` | Nullable, FK → `roles(id)` on delete cascade |
+| `type` | `text` | NOT NULL. `NOTIFICATION_TYPES` (Zod) |
+| `title` / `body` | `text` | `body` nullable. Never sensitive data — name the record and link it |
+| `entity_type` / `entity_id` | `text` / `uuid` | Nullable, set together. The record the bell item opens (`lib/notification-links.ts`) |
+| `read_at` | `timestamptz` | Nullable |
+| `created_at` | `timestamptz` | default `now()` |
+
+Check: exactly one of `user_id` / `role_id`. A role notification is one shared row: `read_at` means someone with that role has seen it. Created only via `NotificationsService.create()` (checks the recipient is in the tenant; optional email via `sendEmail`, `lib/email.ts`, a stub until a provider is set up, and only if `notifications.email_enabled`). Topbar bell: `GET /api/notifications`, `POST /api/notifications/:id/read`, `POST /api/notifications/read-all`.
+
+### Table `parent_action_tokens` (`20261220110200`)
+
+| Name | Type | Constraints |
+|------|------|-------------|
+| `id` | `uuid` | Primary |
+| `tenant_id` | `uuid` | NOT NULL, FK → `tenants(id)` |
+| `parent_id` | `uuid` | NOT NULL, FK → `parents(id)` on delete cascade |
+| `purpose` | `text` | NOT NULL. `contract_sign` / `incident_ack` / `consent` (Zod) |
+| `entity_type` / `entity_id` | `text` / `uuid` | NOT NULL. The record the action is about |
+| `token_hash` | `text` | NOT NULL, UNIQUE. SHA-256 hex of the token; the token itself is never stored |
+| `expires_at` | `timestamptz` | NOT NULL |
+| `used_at` / `used_ip` / `used_user_agent` | | Nullable. Set once, atomically, by `consume()` |
+| `created_at` | `timestamptz` | default `now()` |
+
+`ParentActionTokensService`: `issue()` (256-bit random token, returned once as `/p/<token>`; expiry from `parent_links.ttl_hours`), `verify()` (read-only), `consume()` (single use: the UPDATE only matches an unused, unexpired row). Public page `/p/[token]` only verifies, then dispatches by purpose; no purpose pages exist yet, so every link shows "This link is no longer valid". `/p/*` is `no-store`, `no-referrer`, `noindex`, and the token is redacted from analytics.
+
+### `documents.entity_type` / `entity_id` (`20261220110300`)
+
+Nullable, set together (check `documents_entity_ref_pair`), indexed on `(tenant_id, entity_type, entity_id)`. For records with **many** attachments (incidents; later compliance, subsidies): `DOCUMENT_ENTITY_TYPES` (Zod), `DocumentsRepository.findByEntity()`. A record with **one** file keeps a `*_document_id` FK on its own table (like `kid_medication_plans.authorisation_doc_id`). Don't add more per-module FK columns to `documents`.
+
+### `activities.action` / `metadata` (`20261220110400`)
+
+Nullable. `action`: machine-readable verb; `logActivity()` stores its `action` argument, or `extra.action` when given (e.g. `signed`). `metadata`: small flat jsonb (ids, statuses, counts), never sensitive data. Both validated by `activityExtraSchema`; invalid extras are dropped, never the row. Existing `logActivity()` calls are unchanged.

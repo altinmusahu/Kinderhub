@@ -2,6 +2,15 @@
 export const DOCUMENT_CATEGORIES = ["custody", "id", "medical", "contract", "other"] as const
 export type DocumentCategory = typeof DOCUMENT_CATEGORIES[number]
 
+/**
+ * documents.entity_type: records that hold MANY attachments (documents.entity_type + entity_id).
+ * A record with a single file keeps a *_document_id FK on its own table instead (like
+ * kid_medication_plans.authorisation_doc_id). Don't add more per-module FK columns to documents.
+ * Feature tasks add their types here (e.g. compliance, subsidies).
+ */
+export const DOCUMENT_ENTITY_TYPES = ["incident"] as const
+export type DocumentEntityType = typeof DOCUMENT_ENTITY_TYPES[number]
+
 export type Documents = {
   id: string
   file_url: string
@@ -12,6 +21,9 @@ export type Documents = {
   class_id: string | null
   category: DocumentCategory | null
   created_at: string
+  /** Set together or both null (DB check documents_entity_ref_pair). */
+  entity_type?: DocumentEntityType | null
+  entity_id?: string | null
 }
 
 export type CreateDocumentsDto = Omit<Documents, "id" | "created_at" | "category"> & { tenant_id: string; category?: DocumentCategory | null }

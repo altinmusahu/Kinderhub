@@ -4,6 +4,7 @@ import { useState, useEffect, type ReactNode } from "react"
 import Sidebar from "./Sidebar"
 import ActivityPanel from "./ActivityPanel"
 import GlobalSearch from "./GlobalSearch"
+import NotificationBell from "./NotificationBell"
 import type { ActivityItem } from "./ActivityFeed"
 import { MobileNavContext } from "./MobileNavContext"
 import AssistantLauncher from "@/components/assistant/AssistantLauncher"
@@ -99,6 +100,7 @@ export default function DashboardShell({ activityItems, activityError, currentUs
         >
           <div className="kh-global-search-bar">
             <GlobalSearch />
+            <NotificationBell />
           </div>
           {children}
         </div>

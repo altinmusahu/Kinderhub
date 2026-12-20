@@ -12,6 +12,17 @@ const PUBLIC_API_PATHS = [
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl
+
+  // Public parent links (/p/<token>): no login. The token is a credential, so the page is never
+  // cached, never indexed, and the URL is never sent on as a Referer.
+  if (pathname.startsWith("/p/")) {
+    const res = NextResponse.next()
+    res.headers.set("Cache-Control", "no-store")
+    res.headers.set("Referrer-Policy", "no-referrer")
+    res.headers.set("X-Robots-Tag", "noindex, nofollow")
+    return res
+  }
+
   const token = req.cookies.get(cookieName())?.value
 
   // Protect /dashboard routes — redirect to /login if not authenticated
@@ -48,5 +59,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/api/:path*", "/login"],
+  matcher: ["/dashboard/:path*", "/api/:path*", "/login", "/p/:path*"],
 }

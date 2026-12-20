@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import { Geist, Geist_Mono, Instrument_Serif, JetBrains_Mono } from "next/font/google"
-import { Analytics } from "@vercel/analytics/next"
+import RedactedAnalytics from "@/app/components/RedactedAnalytics"
 import Script from "next/script"
 import "./globals.css"
 
@@ -133,7 +133,7 @@ export default function RootLayout({
       </head>
       <body className={`${geistSans.className} min-h-full bg-background text-foreground`}>
         {children}
-        <Analytics />
+        <RedactedAnalytics />
       </body>
     </html>
   )

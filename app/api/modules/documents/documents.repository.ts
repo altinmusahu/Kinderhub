@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabase-admin"
-import { CreateDocumentsDto, Documents, UpdateDocumentsDto } from "./documents.types"
+import { CreateDocumentsDto, Documents, UpdateDocumentsDto, type DocumentEntityType } from "./documents.types"
 
 // Signed URLs expire in 7 days (604800 seconds)
 const SIGNED_URL_TTL = 60 * 60 * 24 * 7
@@ -48,6 +48,19 @@ export const DocumentsRepository = {
       .order("created_at", { ascending: false })
     if (error) throw new Error(error.message)
     return data ?? []
+  },
+
+  /** Every document attached to one record (documents.entity_type + entity_id), newest first. */
+  async findByEntity(tenantId: string, entityType: DocumentEntityType, entityId: string): Promise<Documents[]> {
+    const { data, error } = await supabaseAdmin
+      .from("documents")
+      .select("id, file_url, kid_id, user_id, family_id, parent_id, class_id, category, entity_type, entity_id, created_at")
+      .eq("tenant_id", tenantId)
+      .eq("entity_type", entityType)
+      .eq("entity_id", entityId)
+      .order("created_at", { ascending: false })
+    if (error) throw new Error(error.message)
+    return (data ?? []) as Documents[]
   },
 
   async createSignedUrl(storagePath: string): Promise<string> {

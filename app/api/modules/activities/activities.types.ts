@@ -8,6 +8,8 @@ export type Activities = {
   tenant_id: string
   entity_type: string | null
   entity_id: string | null
+  action: string | null
+  metadata: Record<string, unknown> | null
 }
 
 export type CreateActivitiesDto = {
@@ -16,6 +18,8 @@ export type CreateActivitiesDto = {
   tenant_id: string
   entity_type?: string | null
   entity_id?: string | null
+  action?: string | null
+  metadata?: Record<string, unknown> | null
 }
 
 export type UpdateActivitiesDto = Partial<CreateActivitiesDto>

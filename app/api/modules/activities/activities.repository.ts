@@ -9,6 +9,8 @@ const ACTIVITY_COLUMNS = `
   tenant_id,
   entity_type,
   entity_id,
+  action,
+  metadata,
   users!activities_executor_id_fkey (
     name,
     lastname
@@ -23,6 +25,8 @@ type ActivityRow = {
   tenant_id: string
   entity_type: string | null
   entity_id: string | null
+  action: string | null
+  metadata: Record<string, unknown> | null
   users: { name: string; lastname: string }[] | { name: string; lastname: string } | null
 }
 
@@ -38,6 +42,8 @@ function toActivity(item: ActivityRow): Activities {
     tenant_id: item.tenant_id,
     entity_type: item.entity_type ?? null,
     entity_id: item.entity_id ?? null,
+    action: item.action ?? null,
+    metadata: item.metadata ?? null,
   }
 }
 

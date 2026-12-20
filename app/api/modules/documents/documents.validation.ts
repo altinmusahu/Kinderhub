@@ -1,5 +1,11 @@
 import { z } from "zod"
-import { DOCUMENT_CATEGORIES } from "./documents.types"
+import { DOCUMENT_CATEGORIES, DOCUMENT_ENTITY_TYPES } from "./documents.types"
+
+/** The record a document is attached to (many-attachments link). Both fields, or neither. */
+export const documentEntityRefSchema = z.object({
+  entity_type: z.enum(DOCUMENT_ENTITY_TYPES, { message: "Unknown record type" }),
+  entity_id: z.string().uuid(),
+})
 
 /** Optional on upload; "" or absent = uncategorised. */
 export const documentCategorySchema = z

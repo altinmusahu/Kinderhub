@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin"
 import { ActivitiesService } from "@/app/api/modules/activities/activities.service"
 import type { SessionPayload } from "@/lib/auth"
 import { formatDate } from "@/components/ui/helper"
+import { activityExtraSchema, type ActivityExtra } from "@/app/api/modules/activities/activities.validation"
 
 export type ActivityAction =
   | "added"
@@ -38,18 +39,26 @@ export type ActivityEntity =
   | "Pickup restriction"
   | "Diet"
   | "Checklist progress"
+  | "Notification"
 
 // `ref.id` is the id of the record the activity is about (the kid, parent, document…). It is
 // what lets a detail page list only its own activity (ActivitiesService.getForEntities); rows
 // logged without it only show in the tenant-wide feed.
+// `extra` (optional): `action` is the machine-readable verb stored in activities.action (defaults
+// to `action` above, e.g. "signed" for a finer verb); `metadata` is small structured detail stored
+// in activities.metadata. Never sensitive data (health, child protection, payroll) — D6.
 export async function logActivity(
   session: SessionPayload,
   action: ActivityAction,
   entity: ActivityEntity,
   entityName?: string,
-  ref?: { id: string | null | undefined }
+  ref?: { id: string | null | undefined },
+  extra?: ActivityExtra
 ): Promise<void> {
   try {
+    // Invalid extras are dropped, never the activity row itself.
+    const checked = activityExtraSchema.safeParse(extra ?? {})
+    const parsedExtra = checked.success ? checked.data : {}
     // Resolve the executor's full name from the users table
     const { data } = await supabaseAdmin
       .from("users")
@@ -68,6 +77,8 @@ export async function logActivity(
       tenant_id: session.tenant_id,
       entity_type: entity,
       entity_id: ref?.id ?? null,
+      action: parsedExtra.action ?? action,
+      metadata: parsedExtra.metadata ?? null,
     })
   } catch {
     // Activity logging must never crash the main request
