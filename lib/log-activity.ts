@@ -49,6 +49,9 @@ export type ActivityEntity =
   | "Setting"
   | "Shift"
   | "Ratio report"
+  // Staff checks name only the staff member, never the check type or result (D6).
+  | "Staff check"
+  | "New-hire report"
 
 // `ref.id` is the id of the record the activity is about (the kid, parent, document…). It is
 // what lets a detail page list only its own activity (ActivitiesService.getForEntities); rows

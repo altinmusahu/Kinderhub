@@ -11,9 +11,10 @@ import { DocumentsTab }   from "./components/DocumentsTab"
 import { SalaryTab }      from "./components/SalaryTab"
 import { SalaryCard } from "./components/SalaryCard"
 import { LeavesTab } from "./components/LeavesTab"
+import { ComplianceTab } from "./components/ComplianceTab"
 import { matchTab } from "@/lib/tabs"
 
-const TABS = ["Overview", "Salary", "Leaves", "Schedule", "Documents"] as const
+const TABS = ["Overview", "Salary", "Leaves", "Schedule", "Documents", "Compliance"] as const
 type Tab = typeof TABS[number]
 
 function MissingRoleBanner({ canManageRoles, onAssign }: { canManageRoles: boolean; onAssign: () => void }) {
@@ -55,10 +56,11 @@ function OverviewTab({ user, userId, canManageRoles, canViewPay, ahvAccess }: { 
   )
 }
 
-export default function EmployeeTabs({ user, userId, canEdit, canManageRoles, canViewPay, ahvAccess, viewerRole }: { user: UserById; userId: string; canEdit: boolean; canManageRoles: boolean; canViewPay: boolean; ahvAccess: AhvAccess; viewerRole: string }) {
+export default function EmployeeTabs({ user, userId, canEdit, canManageRoles, canViewPay, ahvAccess, viewerRole, checks }: { user: UserById; userId: string; canEdit: boolean; canManageRoles: boolean; canViewPay: boolean; ahvAccess: AhvAccess; viewerRole: string; checks: { canView: boolean; canEdit: boolean; canDelete: boolean } }) {
   const searchParams = useSearchParams()
   // Salary tab only for the person themselves or payroll authority (staff: full).
-  const visibleTabs = TABS.filter((t) => t !== "Salary" || canViewPay)
+  // Compliance (staff checks, D6) only with the staff_checks permission.
+  const visibleTabs = TABS.filter((t) => (t !== "Salary" || canViewPay) && (t !== "Compliance" || checks.canView))
   const requested = matchTab(TABS, searchParams.get("tab")) ?? "Overview"
   const [active, setActive] = useState<Tab>(visibleTabs.includes(requested) ? requested : "Overview")
 
@@ -81,6 +83,7 @@ export default function EmployeeTabs({ user, userId, canEdit, canManageRoles, ca
       {active === "Leaves"    && <LeavesTab    userId={userId} canReview={canEdit} viewerRole={viewerRole} />}
       {active === "Schedule"  && <ScheduleTab  userId={userId} />}
       {active === "Documents" && <DocumentsTab userId={userId} title="Employees files" canEdit={canEdit} />}
+      {active === "Compliance" && checks.canView && <ComplianceTab userId={userId} canEdit={checks.canEdit} canDelete={checks.canDelete} />}
     </>
   )
 }

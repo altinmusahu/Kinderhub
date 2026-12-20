@@ -17,6 +17,19 @@ export const NotificationsRepository = {
     return data as Notification
   },
 
+  /**
+   * Inserts unless a notification with this (tenant_id, dedupe_key) exists; null when it did
+   * (unique index notifications_tenant_dedupe_key_idx, 20261220160200).
+   */
+  async insertOnce(row: Omit<Notification, "id" | "read_at" | "created_at">, dedupeKey: string): Promise<Notification | null> {
+    const { data, error } = await supabaseAdmin
+      .from("notifications")
+      .upsert([{ ...row, dedupe_key: dedupeKey }], { onConflict: "tenant_id,dedupe_key", ignoreDuplicates: true })
+      .select(COLUMNS)
+    if (error) throw new Error(error.message)
+    return ((data ?? [])[0] as Notification | undefined) ?? null
+  },
+
   async findForUser(tenantId: string, userId: string, roleId: string | null, limit: number): Promise<Notification[]> {
     const { data, error } = await supabaseAdmin
       .from("notifications")

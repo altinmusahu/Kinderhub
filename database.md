@@ -767,11 +767,12 @@ Rows are written by `public.enroll_kid_in_class(...)` (`20261219110200_enroll_ki
 | `id` | `uuid` | Primary, default `gen_random_uuid()` |
 | `tenant_id` | `uuid` | FK → `tenants(id)` |
 | `user_id` | `uuid` | FK → `users(id)` — who viewed it |
-| `resource` | `text` | `'kid_health'` (Zod). Rows before 19 Dec 2026 may say `'health'` (interim name) |
+| `resource` | `text` | `'kid_health' \| 'incident_health' \| 'staff_checks'` (Zod). Rows before 19 Dec 2026 may say `'health'` (interim name) |
 | `action` | `text` | `'view' \| 'edit' \| 'export'` (Zod), default `'view'` |
 | `context` | `text` | Where it was shown: `profile, class_roster, menu, allergy_sheet, health_export` (Zod). Rows copied from `kid_health_access_log` without a context carry the action |
-| `subject_type` / `subject_id` | `text` / `uuid` | `'kid'` + kid id, `'class'` + class id, or `'tenant'` + tenant id (exports) |
+| `subject_type` / `subject_id` | `text` / `uuid` | `'kid'` + kid id, `'class'` + class id, `'incident'` + incident id, `'user'` + staff id, or `'tenant'` + tenant id (overviews, exports) |
 | `kid_ids` | `uuid[]` | Children whose health notes were actually returned (GIN index) |
+| `user_ids` | `uuid[]` | NOT NULL, default `'{}'`. Staff members whose checks were returned (`staff_checks`; GIN index). `20261220160100` |
 | `created_at` | `timestamptz` | default `now()` |
 
 `kid_health_access_log` (created in `20261219120100`) is **superseded**: its rows were copied here and nothing reads or writes it. Dropped by `20261220190000_drop_legacy.sql` (run only after confirmation).
@@ -844,6 +845,7 @@ All additive. Run the migrations **before** deploying the code: the code writes 
 | `entity_type` / `entity_id` | `text` / `uuid` | Nullable, set together. The record the bell item opens (`lib/notification-links.ts`) |
 | `read_at` | `timestamptz` | Nullable |
 | `created_at` | `timestamptz` | default `now()` |
+| `dedupe_key` | `text` | Nullable. `UNIQUE (tenant_id, dedupe_key)`: `NotificationsService.createOnce()` inserts at most once per key and emails only when it inserted (scheduled jobs). `20261220160200` |
 
 Check: exactly one of `user_id` / `role_id`. A role notification is one shared row: `read_at` means someone with that role has seen it. Created only via `NotificationsService.create()` (checks the recipient is in the tenant; optional email via `sendEmail`, `lib/email.ts`, a stub until a provider is set up, and only if `notifications.email_enabled`). Topbar bell: `GET /api/notifications`, `POST /api/notifications/:id/read`, `POST /api/notifications/read-all`.
 
@@ -943,3 +945,30 @@ Permission resource `roster` (Owner/Admin full, other system roles view; custom 
 | `created_at` / `updated_at` | `timestamptz` | default `now()` |
 
 Indexes `(tenant_id, location_id, starts_at)`, `(tenant_id, user_id, starts_at)`, `(tenant_id, class_id, starts_at)`. The UI enters local date + start/end (one day). Saving checks `leave_requests` for that day: **approved** leave blocks (409 `ON_LEAVE`), **pending** leave saves with a warning; an overlapping shift of the same person is refused (409 `OVERLAP`); cancelled shifts are not checked. Every create/edit/cancel/delete is logged (`activities` entity "Shift").
+
+## Staff checks (20 Dec 2026, `20261220160000`–`160300`)
+
+Permission resource `staff_checks` (**sensitive**, D6): Owner/Admin full, every other role none; no "own only" (staff must not edit their own checks). Every view / edit / export is logged through `SensitiveAccessService.record()` (`resource 'staff_checks'`, `user_ids`; contexts `staff_profile`, `staff_compliance`, `new_hire_report`, `new_hire_export`) before anything is returned or written. Not in any default export, never sent to the AI assistant; activities name only the staff member (no type, no result).
+
+### Table `staff_compliance_items` (`20261220160000`)
+
+| Name | Type | Constraints |
+|------|------|-------------|
+| `id` | `uuid` | Primary |
+| `tenant_id` | `uuid` | NOT NULL, FK → `tenants(id)` |
+| `user_id` | `uuid` | NOT NULL, FK → `users(id)` on delete cascade |
+| `type` | `text` | NOT NULL. `diploma, first_aid, pediatric_first_aid, criminal_record_extract, special_criminal_record_extract, food_hygiene, work_permit, other` (Zod) |
+| `title` | `text` | NOT NULL. The type's label for criminal-record types |
+| `issued_on` | `date` | NOT NULL. Date of the certificate / extract; not in the future |
+| `expires_on` | `date` | Nullable; ≥ `issued_on`. "Next due"; defaults to `issued_on` + the type's renewal interval |
+| `verified_by` / `verified_at` | `uuid` / `timestamptz` | Nullable. "I have seen the original"; FK users on delete set null. Cleared when the dates of a verified certificate change |
+| `result` | `text` | Nullable. Criminal-record types only (DB check): `no_entries / entries_reviewed` (Zod), required for them |
+| `notes` | `text` | Nullable. Always null for criminal-record types (DB check) |
+| `created_at` / `updated_at` | `timestamptz` | default `now()` |
+
+- **Renewing** adds a row; the latest `issued_on` per type counts (`lib/staff-compliance.ts`). Status per check: `expired` (past `expires_on`) › `missing` (required, none recorded) › `unverified` › `expiring` (due within `expiring_within_days`) › `ok`.
+- **Files**: `documents` with `entity_type = 'staff_compliance'`, `entity_id` = item id and no user/kid/family/class subject, so they never show in the staff Documents tab or the documents page; `DELETE /api/documents/:id` refuses them. **Criminal-record extracts are never uploaded**: the service refuses files for those types and only "checked (by, when), date, result, next due" is stored. Deleting a check deletes its files. (A staff member deleted from `users` cascades their checks but leaves their file rows/objects: they have no subject and are unreachable.)
+- **Rules**: `tenant_settings` key `compliance.rules`: `required_for_all`, `required_by_role` (`roles.id` → types), `renewal_months` per type, `expiring_within_days` (60), `new_hire_days` (90). Defaults (placeholders): both criminal-record extracts and paediatric first aid for everyone; first aid 24 months, extracts 36 months. Editing needs `staff_checks` and `settings` edit.
+- **Screens**: `/dashboard/staff/compliance` (needs attention: expired / missing / expiring / not verified; new-hire report by first `work_tracking.start_date`, incl. future starters, with Excel export), staff profile → Compliance tab (status per required check, history, verify, files, access log for `full`).
+- **Daily job** `/api/cron/compliance` (`vercel.json`, 06:00 UTC, `CRON_SECRET`): tells each staff member once per item and milestone (missing / expiring / expired; `notifications.dedupe_key`, type `compliance_due`) and sends the roles with `staff_checks` access a digest (type `compliance_digest`, counts only) on days with a new milestone and on Mondays while anything is open; both also emailed when `notifications.email_enabled`. Idempotent: a second run the same day sends nothing.
+

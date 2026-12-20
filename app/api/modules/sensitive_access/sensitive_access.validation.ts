@@ -10,4 +10,5 @@ export const sensitiveAccessInputSchema = z.object({
   subjectType: z.enum(SENSITIVE_SUBJECT_TYPES),
   subjectId: z.string().uuid(),
   kidIds: z.array(z.string().uuid()).transform((ids) => [...new Set(ids)]),
+  userIds: z.array(z.string().uuid()).optional().default([]).transform((ids) => [...new Set(ids)]),
 })

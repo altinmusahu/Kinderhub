@@ -1,6 +1,8 @@
 import { z } from "zod"
 import { ratioRulesSchema } from "../ratio/ratio.validation"
 import { DEFAULT_RATIO_RULES } from "@/lib/ratio-engine"
+import { complianceRulesSchema } from "../staff_compliance/staff_compliance.validation"
+import { DEFAULT_COMPLIANCE_RULES } from "@/lib/staff-compliance"
 
 /**
  * Every tenant setting: one Zod schema per key, with its default. A tenant without a row for a
@@ -58,6 +60,15 @@ export const TENANT_SETTINGS = {
   "ratio.rules": {
     schema: ratioRulesSchema,
     default: DEFAULT_RATIO_RULES,
+  },
+  /**
+   * Staff checks (lib/staff-compliance.ts): mandatory check types for everyone and per role,
+   * renewal interval per type, the "expiring" window and the new-hire report window. Rules only,
+   * never anyone's checks.
+   */
+  "compliance.rules": {
+    schema: complianceRulesSchema,
+    default: DEFAULT_COMPLIANCE_RULES,
   },
 } as const satisfies Record<string, { schema: z.ZodType; default: unknown }>
 

@@ -49,6 +49,11 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
   const canViewPay = await canViewStaffPay(session, id)
   user = userByIdWithPayVisibility(user, canViewPay)
 
+  // Staff checks (D6): own resource, independent of staff access.
+  const [canViewChecks, canEditChecks, canDeleteChecks] = await Promise.all([
+    can(session, "staff_checks", "view"), can(session, "staff_checks", "edit"), can(session, "staff_checks", "full"),
+  ])
+
   const activeSalary = canViewPay ? await SalaryTrackingService.getActiveByUser(id) : null
   const profilePicture = await UserProfilesService.getByUser(id)
   const profilePictureUrl = profilePicture ? UserProfilesRepository.getPublicUrl(profilePicture.file_url) : null
@@ -188,7 +193,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
         </div>
 
         {/* All tabs + content — client component */}
-        <EmployeeTabs user={user} userId={id} canEdit={canEdit} canManageRoles={canManageRoles} canViewPay={canViewPay} ahvAccess={{ canView: canViewAhv, canEdit: canEditAhv }} viewerRole={session.role} />
+        <EmployeeTabs user={user} userId={id} canEdit={canEdit} canManageRoles={canManageRoles} canViewPay={canViewPay} ahvAccess={{ canView: canViewAhv, canEdit: canEditAhv }} viewerRole={session.role} checks={{ canView: canViewChecks, canEdit: canEditChecks, canDelete: canDeleteChecks }} />
       </div>
     </div>
   )

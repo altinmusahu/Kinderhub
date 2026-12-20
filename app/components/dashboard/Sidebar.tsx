@@ -6,7 +6,7 @@ import { useState } from "react"
 import {
   LayoutDashboard, Users, UserSquare2, BookOpen,
   Receipt, MessageSquare, FileText, Calendar, Settings,
-  PanelLeftClose, PanelLeftOpen, X, Utensils, LogOut, ClipboardList, CalendarClock,
+  PanelLeftClose, PanelLeftOpen, X, Utensils, LogOut, ClipboardList, CalendarClock, ShieldCheck,
 } from "lucide-react"
 import type { PermissionLevel, ResourceKey } from "@/lib/permissions/resources"
 import { initialsFromName } from "@/components/ui/helper"
@@ -42,6 +42,7 @@ const WORKSPACE_ITEMS = [
   { href: "/dashboard/enrollment", icon: ClipboardList,  label: "Enrollment", badge: null,    resources: ["enrollment"] },
   { href: "/dashboard/staff",     icon: UserSquare2,     label: "Staff",     badge: "staff" as const,    resources: ["staff"] },
   { href: "/dashboard/staff/roster", icon: CalendarClock, label: "Roster",   badge: null,      resources: ["roster"] },
+  { href: "/dashboard/staff/compliance", icon: ShieldCheck, label: "Staff checks", badge: null, resources: ["staff_checks"] },
   { href: "/dashboard/classes",   icon: BookOpen,        label: "Classes",   badge: "classes" as const,  resources: ["classes"] },
   { href: "/dashboard/food-menus", icon: Utensils,       label: "Food & menus", badge: null,   resources: ["food_supplies", "curriculum"] },
   { href: "/dashboard/billing",   icon: Receipt,         label: "Billing",   badge: 9,         resources: ["billing"] },

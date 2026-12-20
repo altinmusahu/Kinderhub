@@ -3,6 +3,9 @@ export const RESOURCES = [
   { key: "staff", label: "Staff" },
   // Weekly shift roster, ratio rules and the monthly ratio compliance report.
   { key: "roster", label: "Roster & ratios" },
+  // Sensitive (nFADP): staff compliance checks (diplomas, first aid, criminal-record checks).
+  // Every view/edit/export is logged. No "own only": staff must not edit their own checks.
+  { key: "staff_checks", label: "Staff checks" },
   { key: "classes", label: "Classes" },
   // Sensitive (nFADP): allergies, medication, medical notes. Every view/edit/export is logged.
   { key: "kid_health", label: "Child health" },

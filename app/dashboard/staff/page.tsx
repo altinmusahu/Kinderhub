@@ -35,6 +35,8 @@ export default async function StaffPage() {
   const showLeavesTab = level === "edit" || level === "full"
   const rosterLevel = await getMyPermissionLevel(session!, "roster")
   const showRoster = rosterLevel !== "none" && rosterLevel !== "own_only"
+  const checksLevel = await getMyPermissionLevel(session!, "staff_checks")
+  const showChecks = checksLevel !== "none" && checksLevel !== "own_only"
 
   const [allUsers, leaveRequests, leaveSummary] = await Promise.all([
     UserService.getUsersWithWorkTrackingAndDepartment(tenant_id),
@@ -81,6 +83,7 @@ export default async function StaffPage() {
         <div className="kh-topbar-right">
           <button className="kh-btn">≡ Department</button>
           {showRoster && <Link href="/dashboard/staff/roster" className="kh-btn">Roster</Link>}
+          {showChecks && <Link href="/dashboard/staff/compliance" className="kh-btn">Compliance</Link>}
           <ExportStaffButton />
           <AddStaffModal />
         </div>
