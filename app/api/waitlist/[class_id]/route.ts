@@ -3,38 +3,35 @@ import { getTenant } from "@/lib/get-tenant"
 import { WaitlistService } from "@/app/api/modules/waitlist/waitlist.service"
 import { can } from "@/lib/permissions/can"
 import { logActivity } from "@/lib/log-activity"
+import { enrollmentErrorResponse, entryName, forbidden, readBody } from "@/app/api/enrollment/_shared"
 
 type Params = { params: Promise<{ class_id: string }> }
 
+// The class Waitlist tab: the open enrollment pipeline rows for this class.
 export async function GET(_req: NextRequest, { params }: Params) {
   try {
-    const { tenant_id } = await getTenant()
+    const session = await getTenant()
     const { class_id } = await params
-    const entries = await WaitlistService.getByClassId(tenant_id, class_id)
-    return NextResponse.json(entries)
-  } catch (error) {
-    const status = error instanceof Error && error.message === "Unauthorized" ? 401 : 500
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Failed" }, { status })
+    const allowed = (await can(session, "enrollment", "view")) || (await can(session, "classes", "view", class_id))
+    if (!allowed) return forbidden("You don't have permission to view this class's waitlist")
+    return NextResponse.json(await WaitlistService.getByClassId(session.tenant_id, class_id))
+  } catch (e) {
+    return enrollmentErrorResponse(e, "Failed to load waitlist")
   }
 }
 
+// Adds a child to the pipeline for this class: { kid_id, ...pipeline fields }.
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const session = await getTenant()
     const { class_id } = await params
-
-    const allowed = await can(session, "classes", "edit", class_id)
-    if (!allowed) return NextResponse.json({ error: "You don't have permission to manage this class's waitlist" }, { status: 403 })
-
-    const body = await req.json()
-    if (!body.kid_id) {
-      return NextResponse.json({ error: "kid_id is required" }, { status: 400 })
-    }
-    const entry = await WaitlistService.create({ kid_id: body.kid_id, class_id, tenant_id: session.tenant_id })
-    logActivity(session, "added", "Waitlist", `${entry.firstname ?? ""} ${entry.lastname ?? ""}`.trim() || undefined, { id: body.kid_id })
+    if (!(await can(session, "enrollment", "edit"))) return forbidden("You don't have permission to manage the waitlist")
+    const body = (await readBody(req)) as Record<string, unknown>
+    const entry = await WaitlistService.create(session.tenant_id, { ...body, class_id })
+    logActivity(session, "added", "Enquiry", entryName(entry), { id: entry.kid_id },
+      { metadata: { enquiry_id: entry.id, stage: entry.stage, class_id } })
     return NextResponse.json(entry, { status: 201 })
-  } catch (error) {
-    const status = error instanceof Error && error.message === "Unauthorized" ? 401 : 500
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Failed" }, { status })
+  } catch (e) {
+    return enrollmentErrorResponse(e, "Failed to add to waitlist")
   }
 }

@@ -235,9 +235,20 @@ Data table of waitlist classes
 |------|------|-------------|
 | `id` | `uuid` | Primary |
 | `kid_id` | `uuid` |  |
-| `class_id` | `uuid` |  |
-| `created_at` | `date` |  |
+| `class_id` | `uuid` | Nullable (since `20261220140100`): an enquiry for "any class" |
+| `created_at` | `date` | When the child went on the list (waiting-time points) |
 | `tenant_id` | `uuid` |  |
+| `stage` | `text` | NOT NULL, default `'enquiry'`. `WAITLIST_STAGES` (Zod) |
+| `desired_start_date` | `date` | Nullable |
+| `desired_days` | `jsonb` | Nullable. Weekday → `full / half_am / half_pm / none` |
+| `location_id` | `uuid` | Nullable, FK → `locations(id)` on delete set null |
+| `source` | `text` | Nullable. `ENQUIRY_SOURCES` (Zod) |
+| `sibling_enrolled` / `employer_partner` | `boolean` | NOT NULL, default false |
+| `priority_score` | `integer` | NOT NULL, default 0. Snapshot at the last save; lists show the live score |
+| `notes` | `text` | Nullable. No health details |
+| `updated_at` | `timestamptz` | default `now()` |
+
+This is the enrollment pipeline; see "Enrollment and weekday places" below.
 
 ## Table `kids`
 
@@ -388,8 +399,15 @@ Data table of contracts
 | `generated_pdf` | `text` |  |
 | `status` | `text` |  |
 | `valid_from` | `date` |  |
-| `valid_until` | `date` |  |
+| `valid_until` | `date` | Nullable = open-ended |
 | `created_at` | `timestamptz` |  |
+| `booking_id` | `uuid` | Nullable, FK → `kid_bookings(id)` on delete set null |
+| `sent_at` / `signed_at` | `timestamptz` | Nullable |
+| `signed_document_id` | `uuid` | Nullable, FK → `documents(id)`: the signed copy |
+| `monthly_fee_minor` | `integer` | Nullable, ≥ 0. Minor units (Rappen) |
+| `currency_id` | `uuid` | Nullable, FK → `currency(id)` |
+
+`status`: `draft / sent / partially_signed / signed / void` (Zod). Old values map: `Pending Signature → sent`, `Signed → signed`, `Cancelled → void` (`20261220140300`; read as the new values in code until then).
 
 ## Table `class_checklist_items`
 
@@ -808,7 +826,7 @@ All additive. Run the migrations **before** deploying the code: the code writes 
 | `updated_by` | `uuid` | Nullable, FK → `users(id)` on delete set null |
 | `updated_at` | `timestamptz` | default `now()` |
 
-`UNIQUE (tenant_id, key)`. Read through `TenantSettingsService.get(tenantId, key)` (typed): a missing row, or a stored value that no longer matches the schema, returns the default from code, so new keys need no seeding. `set()` validates the whole value; callers check the `settings` permission. Keys today: `parent_links` (`ttl_hours`, default 72), `notifications` (`email_enabled`, default false).
+`UNIQUE (tenant_id, key)`. Read through `TenantSettingsService.get(tenantId, key)` (typed): a missing row, or a stored value that no longer matches the schema, returns the default from code, so new keys need no seeding. `set()` validates the whole value; callers check the `settings` permission. Keys today: `parent_links` (`ttl_hours`, default 72), `notifications` (`email_enabled`, default false), `enrollment.priority_weights`, `booking.day_units` (see "Enrollment and weekday places").
 
 ### Table `notifications` (`20261220110100`)
 
@@ -849,3 +867,49 @@ Nullable, set together (check `documents_entity_ref_pair`), indexed on `(tenant_
 ### `activities.action` / `metadata` (`20261220110400`)
 
 Nullable. `action`: machine-readable verb; `logActivity()` stores its `action` argument, or `extra.action` when given (e.g. `signed`). `metadata`: small flat jsonb (ids, statuses, counts), never sensitive data. Both validated by `activityExtraSchema`; invalid extras are dropped, never the row. Existing `logActivity()` calls are unchanged.
+
+## Enrollment and weekday places (20 Dec 2026, `20261220140000`–`140400`)
+
+Swiss Kitas sell places by weekday. Prospects are real `kids` / `families` rows; the pipeline is `waitlists`; places are `kid_bookings`; contracts are `contracts` + `contract_signatures`. Permission resource `enrollment` (Owner/Admin full by default).
+
+- **`kids.status`** (`140000`): `prospect` (enquiry, no signed contract), `enrolled` (default), `left` (last booking ended). Backfill: kids with no class and a waitlist row → `prospect`.
+- **`families.status`**: free text, now Zod-validated (`FAMILY_STATUSES`): `Active / Waitlist / Paused / Inactive / Prospect`. Stored capitalised like existing rows. Becomes `Active` when a contract is fully signed.
+- **`waitlists`** (`140100`): the pipeline, see the table above. `/dashboard/enrollment` (board + table), class Waitlist tab = open stages for that class. Moving a stage is conditional on the stage the user saw (409 otherwise) and is logged as `activities.action = stage_changed` with `{from, to}`.
+- **Priority score** (`lib/enrollment-priority.ts`): sibling enrolled + partner employer + `per_month_waiting` × full months on the list (capped at `max_waiting_months`) + `per_10_percent_care` × full 10 % of care wanted. Weights: `tenant_settings` key `enrollment.priority_weights` (defaults 30 / 20 / 2 / 24 / 1). The breakdown is shown with every score.
+
+### Table `kid_bookings` (`20261220140200`)
+
+| Name | Type | Constraints |
+|------|------|-------------|
+| `id` | `uuid` | Primary |
+| `tenant_id` | `uuid` | NOT NULL, FK → `tenants(id)` |
+| `kid_id` | `uuid` | NOT NULL, FK → `kids(id)` on delete cascade |
+| `class_id` | `uuid` | NOT NULL, FK → `classes(id)` |
+| `valid_from` | `date` | NOT NULL |
+| `valid_until` | `date` | Nullable = open-ended; ≥ `valid_from` |
+| `days` | `jsonb` | NOT NULL. Weekday (`Monday`…`Sunday`, as `classes.schedule`) → `full / half_am / half_pm / none` |
+| `care_percentage` | `numeric(5,1)` | NOT NULL, default 0. Derived in the service from `days` and `booking.day_units` |
+| `status` | `text` | NOT NULL, default `'planned'`. `planned / active / ended` (Zod) |
+| `migrated` | `boolean` | NOT NULL, default false. True for the backfilled rows until someone saves them |
+| `created_at` / `updated_at` | `timestamptz` | default `now()` |
+
+- **Capacity** is per weekday and per half day: on each booked weekday, mornings and afternoons taken by `active` bookings may not exceed `classes.capacity` on any date of the booking's period (a full day takes both halves; a morning and an afternoon child share one place). `planned` bookings (offers) don't count. Age range + `class_enrollment_overrides` work as before.
+- All writes go through `save_kid_booking()` (plpgsql, service role only): locks the class, re-checks capacity, ends the child's previous active booking the day before, records an age override, and sets `kids.class_id` to the booking active today. A daily cron (`/api/cron/bookings`, `CRON_SECRET`) ends expired bookings and moves `kids.class_id` when a booking starts.
+- **Day units**: `tenant_settings` key `booking.day_units` (default full 1, half 0.5, full week 5).
+- **Backfill**: one `active`, `migrated = true` booking per child with a class, every class opening day `full`. The child's Bookings tab flags them for checking.
+- `/dashboard/classes/forecast`: classes × weekdays × 12 months (peak places per month) plus enquiries in `offered` / `contract_sent`; click a number for the children.
+
+### Table `contract_signatures` (`20261220140300`)
+
+| Name | Type | Constraints |
+|------|------|-------------|
+| `id` | `uuid` | Primary |
+| `tenant_id` | `uuid` | NOT NULL, FK → `tenants(id)` |
+| `contract_id` | `uuid` | NOT NULL, FK → `contracts(id)` on delete cascade |
+| `parent_id` | `uuid` | NOT NULL, FK → `parents(id)` |
+| `signed_name` | `text` | NOT NULL. The name the guardian typed |
+| `signed_at` | `timestamptz` | NOT NULL |
+| `ip` / `user_agent` | `text` | Nullable |
+
+`UNIQUE (contract_id, parent_id)`. Simple electronic signature through a `parent_action_tokens` link (purpose `contract_sign`, 14 days); not a qualified e-signature (ZertES), as the signing page says. Guardians who must sign: the family's active parents whose `has_legal_custody` is not false. First signature → `partially_signed`; last → contract `signed`, booking `active`, child `enrolled`, family `Active`, enquiry `signed`, signed copy stored in `documents` (`contracts.signed_document_id`), Owner/Admin notified (`contract_signed`). Template variables added: `{{days}}`, `{{care_percentage}}`, `{{monthly_fee}}`, `{{guardian_names}}`, `{{class_name}}`.
+

@@ -144,6 +144,7 @@ export default async function ClassesPage() {
   }
 
   const level = await getMyPermissionLevel(session, "classes")
+  const canForecast = await hasAnyAccess(session, "enrollment")
   if (level === "own_only") {
     classes = classes.filter((c) => c.lead_user_id === session.sub || c.assistant_user_id === session.sub)
   }
@@ -171,7 +172,10 @@ export default async function ClassesPage() {
             <CalendarDays size={13} /> <span className="kh-btn-label">Week view</span>
           </button>
         </div> */}
-        {canCreate && <AddClassModal />}
+        <div className="kh-topbar-right">
+          {canForecast && <Link href="/dashboard/classes/forecast" className="kh-btn"><CalendarDays size={13} /> <span className="kh-btn-label">Place forecast</span></Link>}
+          {canCreate && <AddClassModal />}
+        </div>
       </header>
 
       <div className="kh-content">

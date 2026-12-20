@@ -18,6 +18,7 @@ const STATUS_COLORS: Record<string, { bg: string; color: string }> = {
   Active:   { bg: "#E8F5EC", color: "#3A8C50" },
   Waitlist: { bg: "#FEF3E2", color: "#B07A1A" },
   Paused:   { bg: "#F0EDE8", color: "#7A7368" },
+  Prospect: { bg: "#EAF1FB", color: "#2F5E9E" },
 }
 
 export default async function FamilyPage({ params }: { params: Promise<{ id: string }> }) {
@@ -99,7 +100,7 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
                   {family.status}
                 </span>
                 <KhTooltip label="What do family statuses mean?">
-                  Active families are currently enrolled, Waitlist families are waiting for a spot, and Paused families have temporarily stopped attending.
+                  Active families are currently enrolled, Waitlist families are waiting for a spot, Prospect families have enquired and have no signed contract yet, and Paused families have temporarily stopped attending.
                 </KhTooltip>
               </div>
               <div style={{ fontSize: 13.5, color: "var(--kh-ink-600)", marginTop: 3 }}>

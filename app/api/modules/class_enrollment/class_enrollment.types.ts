@@ -33,6 +33,8 @@ export type EnrollmentBlockDetails = {
   max_age_months: number | null
   reference_date: string
   age_fit: AgeFit
+  /** Weekdays with no place left (per-weekday capacity check). */
+  full_weekdays?: string[]
 }
 
 export type EnrollmentDecision =
@@ -54,5 +56,6 @@ export type ClassEnrollmentOverride = {
   created_at: string
 }
 
-// Return value of the enroll_kid_in_class() database function.
+// Return value of the enroll_kid_in_class() database function. No longer called (enrollment
+// goes through save_kid_booking()); kept until the function is dropped.
 export type EnrollmentResultCode = "ENROLLED" | "ALREADY_ENROLLED" | "CLASS_FULL" | "CLASS_NOT_FOUND" | "KID_NOT_FOUND"

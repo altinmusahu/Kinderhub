@@ -14,6 +14,8 @@ export const RESOURCES = [
   { key: "documents", label: "Documents" },
   { key: "food_supplies", label: "Food & Supplies" },
   { key: "billing", label: "Billing" },
+  // Enrollment pipeline (prospective families), bookings and enrollment contracts.
+  { key: "enrollment", label: "Enrollment" },
   { key: "messages", label: "Messages" },
   { key: "calendar", label: "Calendar" },
   { key: "settings", label: "Settings" },

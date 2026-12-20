@@ -8,9 +8,9 @@ import type { ClassWithRelations } from "@/app/api/modules/classes/classes.types
 import type { Kids } from "@/app/api/modules/kids/kids.types"
 import { Avatar } from "./Avatar"
 import { AllergyCard, type HealthState } from "./AllergyCard"
-import type { WaitlistEntry } from "@/app/api/modules/waitlist/waitlist.types"
+import type { PipelineEntry } from "@/app/api/modules/waitlist/waitlist.types"
 import AddChildButton from "./AddChildButton"
-import WaitlistTable from "./WaitlistTable"
+import WaitlistTable, { type WeekdayOccupancy } from "./WaitlistTable"
 import ChecklistTab from "./ChecklistTab"
 import CurriculumTab from "./CurriculumTab"
 import ProgressTab from "./ProgressTab"
@@ -588,6 +588,8 @@ export default function ClassTabs({
   cls,
   roster,
   waitlist,
+  occupancy,
+  canOpenEnrollment,
   classId,
   canViewIncidents,
   canEditIncidents,
@@ -604,7 +606,9 @@ export default function ClassTabs({
 }: {
   cls: ClassWithRelations
   roster: Kids[]
-  waitlist: WaitlistEntry[]
+  waitlist: PipelineEntry[]
+  occupancy: WeekdayOccupancy[]
+  canOpenEnrollment: boolean
   classId: string
   canViewIncidents: boolean
   canEditIncidents: boolean
@@ -641,7 +645,7 @@ export default function ClassTabs({
         <div className="kh-kpi-strip">
           {[
             { label: "Enrolled",    value: roster.length,                            sub: `of ${cls.capacity} capacity`, tip: undefined },
-            { label: "Spots open",  value: Math.max(0, cls.capacity - roster.length), sub: "available now", tip: undefined },
+            { label: "Spots open",  value: occupancy.length ? Math.max(0, Math.min(...occupancy.map((o) => o.capacity - o.places))) : Math.max(0, cls.capacity - roster.length), sub: "on every weekday today", tip: "Places are sold by weekday. This is the number free on the fullest day; the Waitlist card shows each weekday." },
             { label: "Waitlist",    value: waitlist.length,                           sub: "waiting", tip: undefined },
             { label: "Age group",   value: formatAgeRange(cls),                       sub: "target age range", tip: "The age range this class admits, e.g. \"3–5 yr\" (3rd birthday until the day before the 6th). Checked when a child is added." },
           ].map((k, i) => (
@@ -660,7 +664,7 @@ export default function ClassTabs({
         {effectiveActive === "Roster" && (
           <div className="kh-roster-row">
             <RosterTab cls={cls} roster={roster} classId={classId} canEditClass={canEditClass} overriddenKidIds={overriddenKidIds} />
-            <WaitlistTable classId={classId} initial={waitlist} />
+            <WaitlistTable classId={classId} entries={waitlist} occupancy={occupancy} canOpenEnrollment={canOpenEnrollment} />
 
             {/* Allergy card — shown on Roster tab only */}
             <AllergyCard health={health} classId={classId} />

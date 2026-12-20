@@ -43,6 +43,10 @@ export type ActivityEntity =
   // Incidents name only the child, never the type or what happened (may be health data).
   | "Incident"
   | "Incident attachment"
+  // Enrollment: enquiries are waitlists rows; bookings are a child's weekday places.
+  | "Enquiry"
+  | "Booking"
+  | "Setting"
 
 // `ref.id` is the id of the record the activity is about (the kid, parent, document…). It is
 // what lets a detail page list only its own activity (ActivitiesService.getForEntities); rows

@@ -17,7 +17,7 @@ import { ageYears, formatDate, formatMoney, formatMonthYear, timeAgo } from "@/c
 const BILLING_FIELD_TOOLTIPS: Record<string, string> = {
   "Plan": "The child's attendance schedule, e.g. Full-time or Part-time on specific days — not a billing tier.",
   "Balance due": "The amount this family currently owes.",
-  "Status": "Active families are currently enrolled, Waitlist families are waiting for a spot, and Paused families have temporarily stopped attending.",
+  "Status": "Active families are currently enrolled, Waitlist families are waiting for a spot, Prospect families have enquired and have no signed contract yet, and Paused families have temporarily stopped attending.",
 }
 
 const TABS = ["Overview", "Parents", "Billing", "Documents", "Activity"] as const

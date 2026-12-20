@@ -20,6 +20,34 @@ export const TENANT_SETTINGS = {
     }).strict(),
     default: { email_enabled: false },
   },
+  /**
+   * Enrollment priority score (lib/enrollment-priority.ts). Points for: a sibling already
+   * enrolled, a partner employer, each full month on the list (up to max_waiting_months), and
+   * each 10 % of desired care.
+   */
+  "enrollment.priority_weights": {
+    schema: z.object({
+      sibling_enrolled: z.number().int().min(0).max(1000),
+      employer_partner: z.number().int().min(0).max(1000),
+      per_month_waiting: z.number().int().min(0).max(100),
+      max_waiting_months: z.number().int().min(0).max(120),
+      per_10_percent_care: z.number().int().min(0).max(100),
+    }).strict(),
+    default: { sibling_enrolled: 30, employer_partner: 20, per_month_waiting: 2, max_waiting_months: 24, per_10_percent_care: 1 },
+  },
+  /**
+   * Booking day units (lib/bookings.ts): how much of a week each booked day counts for.
+   * care_percentage = sum of the booked days' units ÷ full_week_units × 100.
+   */
+  "booking.day_units": {
+    schema: z.object({
+      full: z.number().min(0).max(2),
+      half_am: z.number().min(0).max(2),
+      half_pm: z.number().min(0).max(2),
+      full_week_units: z.number().min(0.5).max(7),
+    }).strict(),
+    default: { full: 1, half_am: 0.5, half_pm: 0.5, full_week_units: 5 },
+  },
 } as const satisfies Record<string, { schema: z.ZodType; default: unknown }>
 
 export type TenantSettingKey = keyof typeof TENANT_SETTINGS

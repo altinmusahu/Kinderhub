@@ -8,7 +8,12 @@ export type Kids = {
   created_at: string
   class_id: string | null
   family_id: string
+  /** 'prospect' (enquiry, not yet signed) | 'enrolled' | 'left'. Kept in step by kid_bookings. */
+  status?: KidStatus
 }
+
+export const KID_STATUSES = ["prospect", "enrolled", "left"] as const
+export type KidStatus = typeof KID_STATUSES[number]
 
 
 export type KidWithClassIdNull = {

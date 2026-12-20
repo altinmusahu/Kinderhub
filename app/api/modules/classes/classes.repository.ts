@@ -1,3 +1,4 @@
+import { OPEN_STAGES } from "../waitlist/waitlist.types"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import type { Class, ClassWithRelations, CreateClassDto, UpdateClassDto } from "./classes.types"
 
@@ -25,7 +26,8 @@ export const ClassesRepository = {
         .eq("tenant_id", tenantId)
         .order("name", { ascending: true }),
       supabaseAdmin.from("kids").select("class_id").eq("tenant_id", tenantId).not("class_id", "is", null),
-      supabaseAdmin.from("waitlists").select("class_id").eq("tenant_id", tenantId),
+      // Waitlist = open enrollment pipeline rows (signed / declined / withdrawn don't count).
+      supabaseAdmin.from("waitlists").select("class_id").eq("tenant_id", tenantId).in("stage", [...OPEN_STAGES]),
     ])
 
     if (error) throw new Error(error.message)
@@ -75,7 +77,7 @@ export const ClassesRepository = {
         .eq("tenant_id", tenantId)
         .maybeSingle(),
       supabaseAdmin.from("kids").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("class_id", id),
-      supabaseAdmin.from("waitlists").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("class_id", id),
+      supabaseAdmin.from("waitlists").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("class_id", id).in("stage", [...OPEN_STAGES]),
     ])
 
     if (error) throw new Error(error.message)

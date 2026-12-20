@@ -413,7 +413,7 @@ export default function AddFamilyModal({ triggerLabel = "+ Add family" }: { trig
               </MField>
               <MField label="Status">
                 <MSelect value={family.status} onChange={e => setFamily(f => ({ ...f, status: e.target.value }))}>
-                  <option>Active</option><option>Waitlist</option>
+                  <option>Active</option><option>Waitlist</option><option>Prospect</option>
                 </MSelect>
               </MField>
               <MField label="Plan">

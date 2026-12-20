@@ -1,8 +1,9 @@
+import { OPEN_STAGES } from "../waitlist/waitlist.types"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { CreateKidsDto, KidDiet, KidExportRow, KidProfile, Kids, KidWithClassIdNull, UpdateKidsDto } from "./kids.types"
 
 // Explicit list, never "*": health columns (allergy, special) are excluded on purpose.
-const KID_COLUMNS = "id, firstname, lastname, date_of_birth, personal_number, gender, created_at, class_id, family_id"
+const KID_COLUMNS = "id, firstname, lastname, date_of_birth, personal_number, gender, created_at, class_id, family_id, status"
 
 export const KidsRepository = {
   async findAll(tenantId: string): Promise<Kids[]> {
@@ -57,6 +58,8 @@ export const KidsRepository = {
       .select(`${KID_COLUMNS}, families ( name ), classes ( name ), waitlists ( classes ( name ) )`)
       .eq("id", id)
       .eq("tenant_id", tenantId)
+      // Only open enrollment rows count as "waitlisted for" (not signed / declined / withdrawn).
+      .in("waitlists.stage", [...OPEN_STAGES])
       .maybeSingle()
     if (error) throw new Error(error.message)
     if (!data) return null

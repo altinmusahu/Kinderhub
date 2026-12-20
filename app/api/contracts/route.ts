@@ -5,12 +5,15 @@ import { ContractsService } from "@/app/api/modules/contracts/contracts.service"
 import { createContractSchema } from "@/app/api/modules/contracts/contracts.validation"
 import { can } from "@/lib/permissions/can"
 import { ZodError } from "zod"
+import { canViewContracts } from "./_access"
 
 export async function GET(req: NextRequest) {
   try {
     const session = await getTenant()
     const { searchParams } = new URL(req.url)
     const familyId = searchParams.get("family_id")
+    const allowed = (await canViewContracts(session)) || (!!familyId && (await can(session, "families", "view", familyId)))
+    if (!allowed) return NextResponse.json({ error: "You don't have permission to view contracts" }, { status: 403 })
 
     const contracts = familyId
       ? await ContractsService.getByFamilyId(session.tenant_id, familyId)
@@ -37,7 +40,7 @@ export async function POST(req: NextRequest) {
     const vars: Record<string, string> = body.vars ?? {}
 
     const contract = await ContractsService.create(session.tenant_id, parsed, vars)
-    logActivity(session, "generated", "Contract", contract.contract_number)
+    logActivity(session, "generated", "Contract", contract.contract_number, { id: contract.kid_id }, { metadata: { contract_id: contract.id } })
     return NextResponse.json(contract, { status: 201 })
   } catch (e) {
     if (e instanceof ZodError) return NextResponse.json({ error: e.issues[0]?.message ?? "Validation error" }, { status: 400 })

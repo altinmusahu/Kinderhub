@@ -10,6 +10,7 @@ const STATUS_COLORS: Record<string, { bg: string; color: string }> = {
   Active:   { bg: "#E8F5EC", color: "#3A8C50" },
   Waitlist: { bg: "#FEF3E2", color: "#B07A1A" },
   Paused:   { bg: "#F0EDE8", color: "#7A7368" },
+  Prospect: { bg: "#EAF1FB", color: "#2F5E9E" },
 }
 
 const AVATAR_COLORS = ["#E8866A", "#6BA07C", "#C9AE4E", "#D97F8C", "#6A9EC8", "#A07CB4", "#7CA0B4"]
@@ -21,7 +22,7 @@ function familyInitials(name: string) {
   return name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase()
 }
 
-type FilterKey = "all" | "Active" | "Waitlist" | "Paused" | "balance_due" | "custody_missing"
+type FilterKey = "all" | "Active" | "Waitlist" | "Prospect" | "Paused" | "balance_due" | "custody_missing"
 
 function buildColumns(canDrillDown: boolean): Column<FamilyWithDetails>[] {
   return [
@@ -142,6 +143,7 @@ export function FamiliesTable({
     all: families.length,
     Active: families.filter((f) => f.status === "Active").length,
     Waitlist: families.filter((f) => f.status === "Waitlist").length,
+    Prospect: families.filter((f) => f.status === "Prospect").length,
     Paused: families.filter((f) => f.status === "Paused").length,
     balance_due: families.filter((f) => f.balance > 0).length,
     custody_missing: families.filter((f) => f.needs_custody_file).length,
@@ -151,6 +153,7 @@ export function FamiliesTable({
     return families.filter((f) => {
       if (filter === "Active" && f.status !== "Active") return false
       if (filter === "Waitlist" && f.status !== "Waitlist") return false
+      if (filter === "Prospect" && f.status !== "Prospect") return false
       if (filter === "Paused" && f.status !== "Paused") return false
       if (filter === "balance_due" && !(f.balance > 0)) return false
       if (filter === "custody_missing" && !f.needs_custody_file) return false
@@ -169,6 +172,7 @@ export function FamiliesTable({
     { key: "all", label: "All" },
     { key: "Active", label: "Active" },
     { key: "Waitlist", label: "Waitlist" },
+    { key: "Prospect", label: "Prospect" },
     { key: "Paused", label: "Paused" },
     { key: "balance_due", label: "Balance due" },
     { key: "custody_missing", label: "⚠ Custody file" },

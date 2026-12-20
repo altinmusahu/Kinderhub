@@ -14,12 +14,16 @@ import { AccessDenied } from "@/app/components/dashboard/AccessDenied"
 import MobileMenuButton from "@/app/components/dashboard/MobileMenuButton"
 import { formatAgeLong, initialsFromName } from "@/components/ui/helper"
 import KidTabs from "./KidTabs"
+import { KidBookingsRepository } from "@/app/api/modules/kid_bookings/kid_bookings.repository"
+import { scheduleWeekdays } from "@/lib/bookings"
 
 export const dynamic = "force-dynamic"
 
 const STATUS = {
   enrolled: { label: "Enrolled", bg: "#E8F5EC", color: "#3A8C50" },
   waitlist: { label: "Waitlisted", bg: "#FEF3E2", color: "#B07A1A" },
+  prospect: { label: "Prospect", bg: "#EAF1FB", color: "#2F5E9E" },
+  left: { label: "Left", bg: "#F0EDE8", color: "#7A7368" },
   none: { label: "Not enrolled", bg: "#F0EDE8", color: "#7A7368" },
 }
 
@@ -49,6 +53,13 @@ export default async function KidProfilePage({ params }: { params: Promise<{ id:
     canViewIncidentsOf(session, kid.class_id),
   ])
 
+  // Weekday bookings: visible to anyone who can see the child; edited with enrollment:edit.
+  const enrollmentLevel = await getMyPermissionLevel(session, "enrollment")
+  const bookingsEdit = enrollmentLevel === "edit" || enrollmentLevel === "full"
+  const bookingClasses = bookingsEdit
+    ? (await KidBookingsRepository.listClasses(session.tenant_id)).map((c) => ({ id: c.id, name: c.name, weekdays: scheduleWeekdays(c.schedule) }))
+    : []
+
   // Witness picker for medication records: names only, and only for people who can record doses.
   let staff: { id: string; name: string }[] = []
   if (health.edit) {
@@ -57,7 +68,11 @@ export default async function KidProfilePage({ params }: { params: Promise<{ id:
   }
 
   const name = `${kid.firstname} ${kid.lastname}`
-  const status = kid.class_id ? STATUS.enrolled : kid.waitlisted_class_names.length ? STATUS.waitlist : STATUS.none
+  const status = kid.class_id ? STATUS.enrolled
+    : kid.status === "prospect" ? STATUS.prospect
+    : kid.waitlisted_class_names.length ? STATUS.waitlist
+    : kid.status === "left" ? STATUS.left
+    : STATUS.none
 
   return (
     <div className="kh-page">
@@ -111,7 +126,8 @@ export default async function KidProfilePage({ params }: { params: Promise<{ id:
           guardians={guardians.map((g) => ({ id: g.id, name: g.name, phone_number: g.phone_number }))}
           staff={staff}
           viewerId={session.sub}
-          access={{ health: health.view, attendance, incidents, documents: docsView, documentsEdit: docsEdit, careEdit }}
+          access={{ health: health.view, attendance, incidents, documents: docsView, documentsEdit: docsEdit, careEdit, bookingsEdit }}
+          bookingClasses={bookingClasses}
         />
       </div>
     </div>

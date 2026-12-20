@@ -5,11 +5,21 @@ vi.mock("@/lib/supabase-admin", () => ({ supabaseAdmin: {} }))
 const repo = vi.hoisted(() => ({
   findClass: vi.fn(),
   findKid: vi.fn(),
-  countEnrolled: vi.fn(),
-  enrollAtomically: vi.fn(),
   findOverriddenKidIds: vi.fn(),
 }))
 vi.mock("@/app/api/modules/class_enrollment/class_enrollment.repository", () => ({ ClassEnrollmentRepository: repo }))
+
+// Enrolling now creates an active kid_booking; capacity is checked per weekday.
+const bookings = vi.hoisted(() => ({
+  findClass: vi.fn(),
+  findById: vi.fn(),
+  activeForClass: vi.fn(),
+  save: vi.fn(),
+}))
+vi.mock("@/app/api/modules/kid_bookings/kid_bookings.repository", () => ({ KidBookingsRepository: bookings }))
+vi.mock("@/app/api/modules/tenant_settings/tenant_settings.service", () => ({
+  TenantSettingsService: { get: vi.fn(async () => ({ full: 1, half_am: 0.5, half_pm: 0.5, full_week_units: 5 })) },
+}))
 
 import {
   ClassEnrollmentService, EnrollmentBlockedError, EnrollmentNotFoundError, evaluateEnrollment,
@@ -93,83 +103,88 @@ describe("enrollKidSchema", () => {
   })
 })
 
-describe("ClassEnrollmentService.enroll", () => {
-  const args = { tenantId: TENANT, userId: USER, classId: "c1", kidId: "k1", canOverrideAge: true, today: TODAY }
+describe("ClassEnrollmentService.enroll (weekday bookings)", () => {
+  const CLASS = "33333333-3333-4333-8333-333333333333"
+  const args = { tenantId: TENANT, userId: USER, classId: CLASS, kidId: "k1", canOverrideAge: true, today: TODAY }
+  const MON_TO_FRI = { Monday: {}, Tuesday: {}, Wednesday: {}, Thursday: {}, Friday: {} }
+  const bookingClass = (over: Record<string, unknown> = {}) => ({ ...cls(), id: CLASS, schedule: MON_TO_FRI, ...over })
+  const savedBooking = { id: "b1", kid_id: "k1", class_id: CLASS, days: {}, care_percentage: 100, status: "active" }
+  const fullWeek = (kidId: string) => ({
+    kid_id: kidId, valid_from: "2026-01-01", valid_until: null,
+    days: { Monday: "full", Tuesday: "full", Wednesday: "full", Thursday: "full", Friday: "full", Saturday: "none", Sunday: "none" },
+  })
 
-  it("enrolls through the locked database function and passes the override for its audit row", async () => {
-    repo.findClass.mockResolvedValue(cls())
-    repo.findKid.mockResolvedValue(kid({ date_of_birth: "2025-01-05" }))
-    repo.countEnrolled.mockResolvedValue(0)
-    repo.enrollAtomically.mockResolvedValue("ENROLLED")
+  function setup(over: { cls?: Record<string, unknown>; kid?: Partial<EnrollmentKid>; active?: unknown[]; result?: unknown } = {}) {
+    bookings.findClass.mockResolvedValue(bookingClass(over.cls))
+    repo.findKid.mockResolvedValue(kid(over.kid))
+    bookings.activeForClass.mockResolvedValue(over.active ?? [])
+    bookings.save.mockResolvedValue(over.result ?? { code: "SAVED", booking_id: "b1" })
+    bookings.findById.mockResolvedValue(savedBooking)
+  }
 
+  it("creates an active booking from today with every open weekday full, passing the override for its audit row", async () => {
+    setup({ kid: { date_of_birth: "2025-01-05" } })
     const res = await ClassEnrollmentService.enroll({ ...args, input: withOverride })
-
-    expect(repo.enrollAtomically).toHaveBeenCalledWith({
-      tenantId: TENANT, classId: "c1", kidId: "k1", createdBy: USER,
-      overrideReason: "Sibling already in class", kidAgeMonths: 23, referenceDate: "2026-12-19",
-    })
+    expect(bookings.save).toHaveBeenCalledWith(expect.objectContaining({
+      tenantId: TENANT, kidId: "k1", classId: CLASS, status: "active", validFrom: "2026-12-19", validUntil: null,
+      carePercentage: 100, createdBy: USER, overrideReason: "Sibling already in class", kidAgeMonths: 23, referenceDate: "2026-12-19",
+      days: { Monday: "full", Tuesday: "full", Wednesday: "full", Thursday: "full", Friday: "full", Saturday: "none", Sunday: "none" },
+    }))
     expect(res.decision.override).toMatchObject({ reason: "Sibling already in class" })
   })
 
   it("passes no override reason for an in-range child", async () => {
-    repo.findClass.mockResolvedValue(cls())
-    repo.findKid.mockResolvedValue(kid())
-    repo.countEnrolled.mockResolvedValue(0)
-    repo.enrollAtomically.mockResolvedValue("ENROLLED")
+    setup()
     await ClassEnrollmentService.enroll({ ...args, input: plain })
-    expect(repo.enrollAtomically).toHaveBeenCalledWith(expect.objectContaining({ overrideReason: null }))
+    expect(bookings.save).toHaveBeenCalledWith(expect.objectContaining({ overrideReason: null }))
   })
 
-  it("writes nothing when blocked by the pre-check", async () => {
-    repo.findClass.mockResolvedValue(cls({ capacity: 1 }))
-    repo.findKid.mockResolvedValue(kid())
-    repo.countEnrolled.mockResolvedValue(1)
-    await expect(ClassEnrollmentService.enroll({ ...args, input: plain })).rejects.toMatchObject({ code: "CLASS_FULL" })
-    await expect(ClassEnrollmentService.enroll({ ...args, input: plain })).rejects.toBeInstanceOf(EnrollmentBlockedError)
-    expect(repo.enrollAtomically).not.toHaveBeenCalled()
+  it("writes nothing when a weekday is already full (pre-check)", async () => {
+    setup({ cls: { capacity: 1 }, active: [fullWeek("other")] })
+    await expect(ClassEnrollmentService.enroll({ ...args, input: plain })).rejects.toMatchObject({
+      code: "CLASS_FULL", details: expect.objectContaining({ full_weekdays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] }),
+    })
+    expect(bookings.save).not.toHaveBeenCalled()
   })
 
-  it("reports CLASS_FULL when the last spot was taken concurrently (locked re-check in the database)", async () => {
-    repo.findClass.mockResolvedValue(cls({ capacity: 1 }))
-    repo.findKid.mockResolvedValue(kid())
-    repo.countEnrolled.mockResolvedValue(0) // looked free at pre-check time
-    repo.enrollAtomically.mockResolvedValue("CLASS_FULL")
+  it("is not blocked by a full class on days the existing bookings don't use", async () => {
+    const tueThu = { ...fullWeek("other"), days: { Tuesday: "full", Thursday: "full" } }
+    setup({ cls: { capacity: 1, schedule: { Monday: {}, Wednesday: {} } }, active: [tueThu] })
+    await expect(ClassEnrollmentService.enroll({ ...args, input: plain })).resolves.toBeTruthy()
+    expect(bookings.save).toHaveBeenCalled()
+  })
+
+  it("reports CLASS_FULL when the place was taken concurrently (locked re-check in the database)", async () => {
+    setup({ cls: { capacity: 1 }, result: { code: "CLASS_FULL", weekday: "Tuesday", date: "2026-12-19" } })
     await expect(ClassEnrollmentService.enroll({ ...args, input: plain }))
-      .rejects.toMatchObject({ code: "CLASS_FULL", message: expect.stringContaining("just filled up") })
+      .rejects.toMatchObject({ code: "CLASS_FULL", message: expect.stringContaining("just filled up on Tuesday") })
+    await expect(ClassEnrollmentService.enroll({ ...args, input: plain })).rejects.toBeInstanceOf(EnrollmentBlockedError)
   })
 
-  it("maps ALREADY_ENROLLED to a no-op success without an override", async () => {
-    repo.findClass.mockResolvedValue(cls())
-    repo.findKid.mockResolvedValue(kid({ date_of_birth: "2025-01-05" }))
-    repo.countEnrolled.mockResolvedValue(0)
-    repo.enrollAtomically.mockResolvedValue("ALREADY_ENROLLED")
+  it("is a no-op success when the child is already in this class", async () => {
+    setup({ kid: { class_id: CLASS, date_of_birth: "2025-01-05" } })
     const res = await ClassEnrollmentService.enroll({ ...args, input: withOverride })
     expect(res.decision).toMatchObject({ already_enrolled: true, override: null })
+    expect(bookings.save).not.toHaveBeenCalled()
   })
 
   it.each([["CLASS_NOT_FOUND"], ["KID_NOT_FOUND"]])("maps %s from the database to a 404 error", async (code) => {
-    repo.findClass.mockResolvedValue(cls())
-    repo.findKid.mockResolvedValue(kid())
-    repo.countEnrolled.mockResolvedValue(0)
-    repo.enrollAtomically.mockResolvedValue(code)
+    setup({ result: { code } })
     await expect(ClassEnrollmentService.enroll({ ...args, input: plain })).rejects.toBeInstanceOf(EnrollmentNotFoundError)
   })
 
   it("looks the class and child up in the caller's tenant only, and 404s otherwise", async () => {
-    repo.findClass.mockResolvedValue(cls())
+    setup()
     repo.findKid.mockResolvedValue(null)
     await expect(ClassEnrollmentService.enroll({ ...args, input: plain })).rejects.toBeInstanceOf(EnrollmentNotFoundError)
-    expect(repo.findClass).toHaveBeenCalledWith("c1", TENANT)
+    expect(bookings.findClass).toHaveBeenCalledWith(TENANT, CLASS)
     expect(repo.findKid).toHaveBeenCalledWith("k1", TENANT)
-    expect(repo.enrollAtomically).not.toHaveBeenCalled()
+    expect(bookings.save).not.toHaveBeenCalled()
   })
 
-  it("counts enrolled children within the tenant", async () => {
-    repo.findClass.mockResolvedValue(cls())
-    repo.findKid.mockResolvedValue(kid())
-    repo.countEnrolled.mockResolvedValue(0)
-    repo.enrollAtomically.mockResolvedValue("ENROLLED")
+  it("checks capacity against the class's active bookings in the tenant", async () => {
+    setup()
     await ClassEnrollmentService.enroll({ ...args, input: plain })
-    expect(repo.countEnrolled).toHaveBeenCalledWith("c1", TENANT)
+    expect(bookings.activeForClass).toHaveBeenCalledWith(TENANT, CLASS)
   })
 })

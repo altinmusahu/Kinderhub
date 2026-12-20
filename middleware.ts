@@ -10,6 +10,8 @@ const PUBLIC_API_PATHS = [
   "/api/webhooks/stripe",
   // Parent links: the token in the body is the credential (single use, expires).
   "/api/parent-actions/",
+  // Scheduled jobs: each route checks "Authorization: Bearer $CRON_SECRET" itself.
+  "/api/cron/",
 ]
 
 export async function middleware(req: NextRequest) {

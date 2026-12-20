@@ -6,7 +6,7 @@ import { useState } from "react"
 import {
   LayoutDashboard, Users, UserSquare2, BookOpen,
   Receipt, MessageSquare, FileText, Calendar, Settings,
-  PanelLeftClose, PanelLeftOpen, X, Utensils, LogOut,
+  PanelLeftClose, PanelLeftOpen, X, Utensils, LogOut, ClipboardList,
 } from "lucide-react"
 import type { PermissionLevel, ResourceKey } from "@/lib/permissions/resources"
 import { initialsFromName } from "@/components/ui/helper"
@@ -39,6 +39,7 @@ function ArchMarkSVG({ size = 32 }: { size?: number }) {
 const WORKSPACE_ITEMS = [
   { href: "/dashboard",           icon: LayoutDashboard, label: "Overview",  badge: null,      resources: null },
   { href: "/dashboard/families",  icon: Users,           label: "Families",  badge: "families" as const, resources: ["families"] },
+  { href: "/dashboard/enrollment", icon: ClipboardList,  label: "Enrollment", badge: null,    resources: ["enrollment"] },
   { href: "/dashboard/staff",     icon: UserSquare2,     label: "Staff",     badge: "staff" as const,    resources: ["staff"] },
   { href: "/dashboard/classes",   icon: BookOpen,        label: "Classes",   badge: "classes" as const,  resources: ["classes"] },
   { href: "/dashboard/food-menus", icon: Utensils,       label: "Food & menus", badge: null,   resources: ["food_supplies", "curriculum"] },

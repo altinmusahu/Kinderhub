@@ -8,7 +8,10 @@ import type { Kids } from "@/app/api/modules/kids/kids.types"
 import { KidHealthService } from "@/app/api/modules/kid_health/kid_health.service"
 import { classHealthAccess } from "@/lib/permissions/kid-access"
 import type { ClassWithRelations } from "@/app/api/modules/classes/classes.types"
-import type { WaitlistEntry } from "@/app/api/modules/waitlist/waitlist.types"
+import type { PipelineEntry } from "@/app/api/modules/waitlist/waitlist.types"
+import { KidBookingsRepository } from "@/app/api/modules/kid_bookings/kid_bookings.repository"
+import { occupancyAt, scheduleWeekdays, type BookingSpan } from "@/lib/bookings"
+import type { WeekdayOccupancy } from "./WaitlistTable"
 import ClassTabs from "./ClassTabs"
 import type { HealthState } from "./AllergyCard"
 import TakeAttendanceButton from "./TakeAttendanceButton"
@@ -142,18 +145,26 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ id
 
   // Step 3: fetch roster + waitlist in parallel (non-fatal)
   let roster: Kids[] = []
-  let waitlist: WaitlistEntry[] = []
+  let waitlist: PipelineEntry[] = []
   let overriddenKidIds: string[] = []
+  let bookings: BookingSpan[] = []
   try {
-    [roster, waitlist, overriddenKidIds] = await Promise.all([
+    [roster, waitlist, overriddenKidIds, bookings] = await Promise.all([
       KidsService.getKidsByClassId(tenant_id, id),
       WaitlistService.getByClassId(tenant_id, id),
       // Only decorates the roster — never let it hide the roster itself.
       ClassEnrollmentService.getOverriddenKidIds(id, tenant_id).catch(() => [] as string[]),
+      KidBookingsRepository.activeForClass(tenant_id, id).catch(() => [] as BookingSpan[]),
     ])
   } catch (err) {
     console.error("[ClassDetailPage] failed to fetch roster/waitlist:", err)
   }
+
+  // Places taken today per opening weekday (capacity is per weekday since kid_bookings).
+  const todayIso = new Date().toISOString().slice(0, 10)
+  const occupancy: WeekdayOccupancy[] = scheduleWeekdays(cls.schedule as Record<string, unknown> | null)
+    .map((day) => ({ day, places: occupancyAt(bookings, day, todayIso).places, capacity: cls.capacity }))
+  const canOpenEnrollment = await can(session, "enrollment", "view")
 
   // Step 4: health data (sensitive, nFADP) — "kid_health" permission for this class. The access-log
   // rows are written before the data is returned; if that fails nothing is shown (fails closed).
@@ -235,6 +246,8 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ id
         cls={cls}
         roster={roster}
         waitlist={waitlist}
+        occupancy={occupancy}
+        canOpenEnrollment={canOpenEnrollment}
         classId={id}
         canViewIncidents={canViewIncidents}
         canEditIncidents={canEditIncidents}

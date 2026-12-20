@@ -74,7 +74,12 @@ describe("TenantSettingsService.getAll", () => {
       { id: "s1", tenant_id: T1, key: "notifications", value: { email_enabled: true }, updated_by: null, updated_at: "x" },
       { id: "s2", tenant_id: T1, key: "retired_key", value: 1, updated_by: null, updated_at: "x" },
     )
-    expect(await TenantSettingsService.getAll(T1)).toEqual({ parent_links: { ttl_hours: 72 }, notifications: { email_enabled: true } })
+    expect(await TenantSettingsService.getAll(T1)).toEqual({
+      parent_links: { ttl_hours: 72 },
+      notifications: { email_enabled: true },
+      "enrollment.priority_weights": { sibling_enrolled: 30, employer_partner: 20, per_month_waiting: 2, max_waiting_months: 24, per_10_percent_care: 1 },
+      "booking.day_units": { full: 1, half_am: 0.5, half_pm: 0.5, full_week_units: 5 },
+    })
   })
 })
 
