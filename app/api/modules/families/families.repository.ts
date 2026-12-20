@@ -74,7 +74,7 @@ export const FamiliesRepository = {
       .from("families")
       .select(`
         id, name, status, plan, created_at,
-        parents ( id, firstname, lastname, phone_number, address, pick_up, is_active, date_of_birth, personal_number, created_at, email, work_phone_number, has_legal_custody, custody_notes, family_id ),
+        parents ( id, firstname, lastname, phone_number, address, pick_up, is_active, date_of_birth, personal_number, created_at, email, work_phone_number, has_legal_custody, custody_notes, preferred_language, family_id ),
         kids    ( id, firstname, lastname, date_of_birth, gender, personal_number, class_id )
       `)
       .eq("id", id)

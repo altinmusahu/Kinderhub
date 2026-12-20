@@ -3,7 +3,9 @@ import { isValidIban } from "@/lib/billing/reference"
 
 export const monthSchema = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/, "Choose a payroll month")
 export const yearSchema = z.string().regex(/^20\d{2}$/, "Choose a payroll year")
-export const languageSchema = z.enum(["de", "fr", "it"])
+/** Payslips exist in German, French and Italian. */
+export const PAYSLIP_LANGUAGES = ["de", "fr", "it"] as const
+export const languageSchema = z.enum(PAYSLIP_LANGUAGES)
 export const runStatusSchema = z.enum(["draft", "approved"])
 const id = z.string().uuid()
 const canton = z.enum(["AG","AI","AR","BE","BL","BS","FR","GE","GL","GR","JU","LU","NE","NW","OW","SG","SH","SO","SZ","TG","TI","UR","VD","VS","ZG","ZH"])

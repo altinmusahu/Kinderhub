@@ -66,7 +66,7 @@ export default async function EnrollmentPage({ searchParams }: { searchParams: P
           initial={entries}
           classes={classes.map((c) => ({ id: c.id, name: c.name, capacity: c.capacity, weekdays: scheduleWeekdays(c.schedule) }))}
           locations={locations.map((l) => ({ id: l.id, name: l.name }))}
-          templates={templates.map((t) => ({ id: t.id, name: t.name, is_default: t.is_default }))}
+          templates={templates.map((t) => ({ id: t.id, name: t.name, is_default: t.is_default, language: t.language }))}
           currencies={currencies.map((c) => ({ id: c.id, currency: c.currency }))}
           kids={kids.filter((k) => k.status !== "left").map((k) => ({ id: k.id, name: `${k.firstname} ${k.lastname}`.trim(), date_of_birth: k.date_of_birth }))}
           weights={weights}

@@ -324,10 +324,10 @@ export const BillingRepository = {
   },
 
   /** Active parents with their email and one-line address (debtor / reminder recipients). */
-  async parents(tenantId: string, familyIds: string[]): Promise<{ family_id: string; firstname: string; lastname: string; email: string | null; address: string | null; created_at: string }[]> {
+  async parents(tenantId: string, familyIds: string[]): Promise<{ family_id: string; firstname: string; lastname: string; email: string | null; address: string | null; created_at: string; preferred_language?: string | null }[]> {
     if (!familyIds.length) return []
-    const data = await byChunks<{ family_id: string; firstname: string; lastname: string; email: string | null; address: string | null; is_active: boolean | null; created_at: string }>(familyIds, (c, from, to) =>
-      supabaseAdmin.from("parents").select("id, family_id, firstname, lastname, email, address, is_active, created_at")
+    const data = await byChunks<{ family_id: string; firstname: string; lastname: string; email: string | null; address: string | null; is_active: boolean | null; created_at: string; preferred_language: string | null }>(familyIds, (c, from, to) =>
+      supabaseAdmin.from("parents").select("id, family_id, firstname, lastname, email, address, is_active, created_at, preferred_language")
         .eq("tenant_id", tenantId).in("family_id", c).order("id").range(from, to))
     return data
       .filter((p) => p.is_active !== false)

@@ -3,7 +3,9 @@ import { previousMonth } from "@/lib/payroll/calculate"
 import { BillingRepository } from "../billing/billing.repository"
 import { TenantSettingsRepository } from "../tenant_settings/tenant_settings.repository"
 import { exampleRates, ratesSchema, runStatusSchema, termsSchema } from "./payroll.validation"
-import { PayrollError, type AnnualRow, type Basis, type PersonalSlip, type Rates, type Run, type Slip, type Staff, type Terms } from "./payroll.types"
+import { resolveSupported } from "@/lib/locale"
+import { PAYSLIP_LANGUAGES } from "./payroll.validation"
+import { PayrollError, type Language, type AnnualRow, type Basis, type PersonalSlip, type Rates, type Run, type Slip, type Staff, type Terms } from "./payroll.types"
 
 const SLIP = "id,user_id,currency_id,gross_minor,net_minor,lines,pdf_document_id"
 const WORK = "id,user_id,start_date,end_date,employment_percentage,thirteenth_salary,children_allowances,withholding_tax,withholding_canton,withholding_code"
@@ -176,9 +178,26 @@ export const PayrollRepository = {
     }
   },
 
-  async storePdf(tenant: string, slip: Slip, pdf: Buffer) {
+  /** Each employee's payslip language: their preferred_language if it is de/fr/it, else the organisation's default. */
+  async slipLanguages(tenant: string, ids: string[]): Promise<Map<string, Language>> {
+    const setting = await TenantSettingsRepository.findOne(tenant, "i18n")
+    const fallback = resolveSupported(PAYSLIP_LANGUAGES, (setting?.value as { default_language?: string } | null)?.default_language)
+    const out = new Map<string, Language>()
+    const unique = [...new Set(ids)]
+    for (let i = 0; i < unique.length; i += 100) {
+      const { data, error } = await db.from("users").select("id,preferred_language")
+        .eq("tenant_id", tenant).in("id", unique.slice(i, i + 100))
+      if (error) throw error
+      for (const u of data ?? []) out.set(u.id, resolveSupported(PAYSLIP_LANGUAGES, u.preferred_language, fallback))
+    }
+    for (const id of unique) if (!out.has(id)) out.set(id, fallback)
+    return out
+  },
+
+  /** The archived PDF is rendered once, at approval, in the employee's language (kept in the file name). */
+  async storePdf(tenant: string, slip: Slip, pdf: Buffer, language: Language = "de") {
     const id = crypto.randomUUID()
-    const path = `payroll/${tenant}/${slip.id}/${id}.pdf`
+    const path = `payroll/${tenant}/${slip.id}/${id}.${language}.pdf`
     const uploaded = await db.storage.from("documents").upload(path, pdf, { contentType: "application/pdf", upsert: false })
     if (uploaded.error) throw uploaded.error
     const doc = await db.from("documents").insert({ id, tenant_id: tenant, file_url: path, entity_type: "payslip", entity_id: slip.id,
@@ -195,13 +214,16 @@ export const PayrollRepository = {
     }
   },
 
-  async download(tenant: string, slip: Slip) {
+  /** The archived PDF and its language (files archived before languages were kept are German). */
+  async download(tenant: string, slip: Slip): Promise<{ pdf: Buffer; language: Language }> {
     const { data, error } = await db.from("documents").select("file_url").eq("tenant_id", tenant)
       .eq("entity_type", "payslip").eq("entity_id", slip.id).eq("id", slip.pdf_document_id).maybeSingle()
-    if (error || !data || data.file_url !== `payroll/${tenant}/${slip.id}/${slip.pdf_document_id}.pdf`) throw conflict()
+    const base = `payroll/${tenant}/${slip.id}/${slip.pdf_document_id}`
+    const match = data?.file_url === `${base}.pdf` ? "de" : PAYSLIP_LANGUAGES.find((l) => data?.file_url === `${base}.${l}.pdf`)
+    if (error || !data || !match) throw conflict()
     const file = await db.storage.from("documents").download(data.file_url)
     if (file.error) throw file.error
-    return Buffer.from(await file.data.arrayBuffer())
+    return { pdf: Buffer.from(await file.data.arrayBuffer()), language: match }
   },
 }
 

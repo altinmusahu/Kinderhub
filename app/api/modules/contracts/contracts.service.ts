@@ -7,7 +7,9 @@ import { WaitlistService } from "../waitlist/waitlist.service"
 import { ParentActionTokensService } from "../parent_action_tokens/parent_action_tokens.service"
 import { NotificationsService } from "../notifications/notifications.service"
 import { sendEmail } from "@/lib/email"
-import { checkWeekdayCapacity, describeConflicts, describeDays, type BookingDays } from "@/lib/bookings"
+import { checkWeekdayCapacity, describeConflicts, describeDays, WEEKDAYS, type BookingDays } from "@/lib/bookings"
+import { formatDateL, formatListL, formatMoneyL, formatPercentL, resolveLanguage, weekdayNameL, type AppLanguage } from "@/lib/locale"
+import { translator } from "@/lib/app-messages"
 import { formatDate } from "@/components/ui/helper"
 import {
   SIGNABLE_STATUSES,
@@ -60,7 +62,24 @@ export function buildContractVars(a: {
   care_percentage?: number | null
   monthly_fee?: string | null
   guardian_names: string[]
+  /** The template's language: dates, weekdays and "open-ended" in that language (Swiss formatting). */
+  language?: AppLanguage
 }): Record<string, string> {
+  if (a.language) {
+    const lang = a.language
+    const t = translator(lang)
+    return {
+      family_name: a.family_name ?? "",
+      kid_name: a.kid_name,
+      class_name: a.class_name ?? "",
+      valid_from: formatDateL(lang, a.valid_from),
+      valid_until: a.valid_until ? formatDateL(lang, a.valid_until) : t("contract.openEnded"),
+      days: a.days ? describeDaysL(lang, a.days) : "",
+      care_percentage: a.care_percentage !== null && a.care_percentage !== undefined ? formatPercentL(lang, a.care_percentage) : "",
+      monthly_fee: a.monthly_fee ?? "",
+      guardian_names: formatListL(lang, a.guardian_names),
+    }
+  }
   return {
     family_name: a.family_name ?? "",
     kid_name: a.kid_name,
@@ -74,16 +93,28 @@ export function buildContractVars(a: {
   }
 }
 
+/** "Montag ganzer Tag, Mittwoch Vormittag" in the given language. */
+export function describeDaysL(lang: AppLanguage, days: BookingDays): string {
+  const t = translator(lang)
+  const parts = WEEKDAYS.flatMap((d) => {
+    const v = days[d as keyof BookingDays]
+    if (!v) return []
+    const what = v === "full" ? t("contract.fullDay") : v === "half_am" ? t("contract.morning") : t("contract.afternoon")
+    return [`${weekdayNameL(lang, d)} ${what}`]
+  })
+  return parts.length ? parts.join(", ") : t("contract.noDays")
+}
+
 /** Every required guardian has signed. */
 export function allSigned(signers: { parent_id: string }[], signedParentIds: Iterable<string>): boolean {
   const signed = new Set(signedParentIds)
   return signers.length > 0 && signers.every((s) => signed.has(s.parent_id))
 }
 
-async function feeLabel(tenantId: string, c: Pick<Contract, "monthly_fee_minor" | "currency_id">): Promise<string | null> {
+async function feeLabel(tenantId: string, c: Pick<Contract, "monthly_fee_minor" | "currency_id">, lang?: AppLanguage): Promise<string | null> {
   if (c.monthly_fee_minor === null) return null
   const cur = c.currency_id ? await ContractsRepository.currency(tenantId, c.currency_id) : null
-  return formatMoney(c.monthly_fee_minor, cur?.currency ?? "CHF")
+  return lang ? formatMoneyL(lang, c.monthly_fee_minor, cur?.currency ?? "CHF") : formatMoney(c.monthly_fee_minor, cur?.currency ?? "CHF")
 }
 
 async function signersOf(tenantId: string, c: ContractWithRelations): Promise<ContractSigner[]> {
@@ -144,7 +175,7 @@ export const ContractsService = {
     const template = await ContractTemplatesRepository.findById(input.template_id, tenantId)
     if (!template) throw new Error("Contract template not found")
     return ContractsService.render(tenantId, {
-      templateBody: template.body, templateId: template.id, familyId: input.family_id, kidId: input.kid_id,
+      templateBody: template.body, templateId: template.id, language: template.language, familyId: input.family_id, kidId: input.kid_id,
       validFrom: input.valid_from, validUntil: input.valid_until, bookingId: input.booking_id,
       monthlyFeeMinor: input.monthly_fee_minor, currencyId: input.currency_id, extraVars: vars,
     })
@@ -155,9 +186,12 @@ export const ContractsService = {
     templateBody: string; templateId: string; familyId: string; kidId: string; validFrom: string; validUntil: string | null
     bookingId: string | null; monthlyFeeMinor: number | null; currencyId: string | null; extraVars?: Record<string, string>
     kidName?: string; familyName?: string | null; className?: string | null; days?: BookingDays | null; carePercentage?: number | null
+    /** The template's language (contract_templates.language). */
+    language?: string | null
   }): Promise<ContractWithRelations> {
+    const language = resolveLanguage(a.language)
     const guardians = await ContractsRepository.guardians(tenantId, a.familyId)
-    const fee = await feeLabel(tenantId, { monthly_fee_minor: a.monthlyFeeMinor, currency_id: a.currencyId })
+    const fee = await feeLabel(tenantId, { monthly_fee_minor: a.monthlyFeeMinor, currency_id: a.currencyId }, language)
     const vars = {
       ...(a.extraVars ?? {}),
       ...buildContractVars({
@@ -167,6 +201,7 @@ export const ContractsService = {
         valid_from: a.validFrom, valid_until: a.validUntil, days: a.days ?? null,
         care_percentage: a.carePercentage ?? null, monthly_fee: fee,
         guardian_names: guardians.map((g) => `${g.firstname} ${g.lastname}`.trim()),
+        language,
       }),
     }
     const contractNumber = buildContractNumber()
@@ -202,7 +237,7 @@ export const ContractsService = {
       },
     })
     const contract = await ContractsService.render(v.tenantId, {
-      templateBody: template.body, templateId: template.id, familyId: entry.family_id, kidId: entry.kid_id,
+      templateBody: template.body, templateId: template.id, language: template.language, familyId: entry.family_id, kidId: entry.kid_id,
       validFrom: input.valid_from, validUntil: input.valid_until, bookingId: saved.booking.id,
       monthlyFeeMinor: input.monthly_fee_minor, currencyId: input.currency_id,
       kidName: `${entry.firstname ?? ""} ${entry.lastname ?? ""}`.trim(), familyName: entry.family_name,

@@ -15,7 +15,7 @@ export const SENSITIVE_CONTEXTS = [
   "class_incidents", "kid_incidents", "incident_report",
   "salary", "payroll_terms", "payroll_run", "payslip", "payroll_annual", "payroll_payment",
   // staff_checks
-  "staff_profile", "staff_compliance", "new_hire_report", "new_hire_export",
+  "staff_profile", "staff_compliance", "new_hire_report", "new_hire_export", "supervision_report",
   // child_protection (rows are only ever read back by the Owner and the leads)
   "concern_submit", "concern_list", "concern", "concern_attachment", "concern_access_log",
 ] as const

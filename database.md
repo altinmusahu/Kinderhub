@@ -19,6 +19,7 @@ Data table of user, that we register information, role and other properties
 | `is_first_login_executed` | `bool` |  |
 | `email` | `text` |  Unique |
 | `role_id` | `uuid` | Nullable, references `roles(id)` — added via `supabase/migrations/20260714100342_add_users_role_id.sql` |
+| `preferred_language` | `text` | Nullable, `de`/`fr`/`it`/`en` (check `users_preferred_language_valid`); null = the organisation's default — `20261221120000` |
 
 > **Correction**: the old free-text `role` column documented here previously has since been **dropped** from the live table (confirmed by direct query — `select role from users` now fails with `column users.role does not exist`). `SessionPayload.role` (JWT claim) and code paths that still write/read `users.role` (`UserRepository.createWithId`, `user.types.ts`) are now out of sync with the schema — `POST /api/users` currently fails with `Could not find the 'role' column of 'users' in the schema cache`. See PROJECT_OVERVIEW.md Known Issues.
 
@@ -130,6 +131,7 @@ Data table of departments in platform, based on Tenant Id
 | `postal_code` | `varchar` |  Nullable |
 | `city` | `varchar` |  |
 | `country` | `varchar` |  |
+| `licensed_places` | `integer` | Nullable, 1–1000 (check `locations_licensed_places_positive`). Places in the operating licence — `20261221120200` |
 
 ## Table `work_tracking`
 
@@ -190,6 +192,7 @@ Data table of parents
 | `created_at` | `date` |  |
 | `pick_up` | `bool` |  |
 | `tenant_id` | `uuid` |  |
+| `preferred_language` | `text` | Nullable, `de`/`fr`/`it`/`en` (check `parents_preferred_language_valid`); null = the organisation's default — `20261221120000` |
 
 ## Table `documents`
 
@@ -385,7 +388,8 @@ Data table of contract_templates
 | `name` | `text` |  |
 | `type` | `text` |  |
 | `body` | `text` |  |
-| `is_default` | `bool` |  |
+| `language` | `text` | NOT NULL default `'de'`, `de`/`fr`/`it`/`en` (check `contract_templates_language_valid`); index `(tenant_id, type, language)` — `20261221120100` |
+| `is_default` | `bool` | One default per language is possible; the default lookup prefers the requested language, else German |
 | `is_active` | `bool` |  |
 | `created_at` | `timestamptz` |  |
 | `updated_at` | `timestamptz` |  |
@@ -1131,3 +1135,11 @@ Each decision has a UUID `id`, `tenant_id`, `kid_id`, `purpose_key`, `purpose_ve
 - **Settings**: `child_protection.leads` `{ user_ids }` (Owner only), `child_protection.kesb_contacts` `{ contacts: [{ location_id, authority, address, phone, email, notes }] }` — one per location; the concern shows the KESB of the child's class location.
 - **D6 log**: `sensitive_data_access_log.resource = 'child_protection'`, contexts `concern_submit, concern_list, concern, concern_attachment, concern_access_log`, subject `concern` (+ `kid_ids`), recorded before data is returned or written.
 - **Notifications**: type `child_protection` to each active lead and the Owner role, fixed text, entity `concern`.
+
+## Languages, documents per language, supervision report (21 Dec 2026, `20261221120000`–`120200`)
+
+- **App languages** `de`, `fr`, `it`, `en` (`lib/locale.ts`), formatted with the Swiss locales `de-CH`, `fr-CH`, `it-CH`, `en-CH` (dates `21.12.2026`, CHF amounts, weekday names). Texts: `messages/app/{de,fr,it,en}.json` (same keys, checked by a test). The landing page keeps its own `en`/`al` cookie setup (`messages/en.json`, `al.json`).
+- **Whose language**: a staff member's `users.preferred_language`, else the organisation's default — `tenant_settings` key `i18n` `{ default_language }` (default `de`; Settings → Language). A family's documents: the first active parent with `parents.preferred_language`, else the organisation's default (`familyLanguage` in `lib/i18n.ts`).
+- **Documents per language**: contracts render dates, days, fee and "open-ended" in `contract_templates.language`; invoices use the family's language when the invoice layout supports it, else the billing settings' language; payslips (de/fr/it) are archived at approval in the employee's language (file name `<id>.<lang>.pdf`; older files without a suffix are German) and rendered on the fly in another language; incident report PDF `GET /api/children/:id/incidents/:incidentId/pdf?lang=` (same access and D6 export log as the printable report) and consent PDF `GET /api/children/:id/consents/pdf?lang=&blank=1` (decisions, or a blank form to sign). Without `lang` the family's / employee's language is used.
+- **Licensed places**: `locations.licensed_places`. `GET /api/locations` returns `classes_capacity` (sum of `classes.capacity`) and `capacity_warning` when it is over the licence; class create/update responses carry the same warning. It warns, it does not block.
+- **Supervision report** `GET /api/supervision-report?location_id=&from=&to=` and the printable page `/dashboard/staff/supervision` (any of the four languages): licensed vs booked places per weekday (peak of morning/afternoon over the period, active bookings), staff (shifts at the location or its classes + class leads/assistants) with position, qualification and Pensum from `work_tracking`, the ratio summary (`RatioService.rangeReport`) and incident counts by type/severity (no drafts). Needs `roster` view. Check statuses only with `staff_checks` view — status per check type, never the result, notes, title, dates or files — logged as `staff_checks` `export`, context `supervision_report`; incident counts only with `incidents` view. Activity "Supervision report" `exported`.

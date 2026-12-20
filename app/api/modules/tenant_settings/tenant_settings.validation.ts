@@ -1,6 +1,7 @@
 import { DEFAULT_PURPOSES } from "@/lib/consent"
 import { catalogSchema } from "../kid_consents/kid_consents.validation"
 import { z } from "zod"
+import { DEFAULT_I18N, i18nSettingSchema } from "@/lib/locale-settings"
 import { DEFAULT_KESB_CONTACTS, DEFAULT_LEADS, kesbContactsSettingSchema, leadsSettingSchema } from "@/lib/child-protection"
 import { ratioRulesSchema } from "../ratio/ratio.validation"
 import { DEFAULT_RATIO_RULES } from "@/lib/ratio-engine"
@@ -22,6 +23,11 @@ export const TENANT_SETTINGS = {
       ttl_hours: z.number().int().min(1).max(24 * 30),
     }).strict(),
     default: { ttl_hours: 72 },
+  },
+  /** Default language of the organisation (de / fr / it / en): UI and documents for anyone without a preference. */
+  i18n: {
+    schema: i18nSettingSchema,
+    default: DEFAULT_I18N,
   },
   /** Notifications: whether they are also emailed (sendEmail; a stub until email is set up). */
   notifications: {

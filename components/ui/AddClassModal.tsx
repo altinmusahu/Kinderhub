@@ -6,7 +6,7 @@ import { Modal, MField, MSection, MGrid, MInput, MSelect, MBtn, MSegmented } fro
 import { formatAgeRange, yearsToMonthRange } from "@/lib/age-range"
 
 type User = { id: string; name: string; lastname: string }
-type Location = { id: string; name: string }
+type Location = { id: string; name: string; licensed_places?: number | null; classes_capacity?: number }
 
 const ALL_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const
 type Day = typeof ALL_DAYS[number]
@@ -198,6 +198,16 @@ export default function AddClassModal({ triggerLabel = "+ New class" }: { trigge
               </MField>
               <MField label="Capacity" required>
                 <MInput type="number" value={form.capacity} onChange={e => setField("capacity", e.target.value)} suf="children" placeholder="12" required />
+                {(() => {
+                  // Warn (not block) when the location's groups would offer more places than its licence.
+                  const loc = locations.find(l => l.id === form.location_id)
+                  const total = (loc?.classes_capacity ?? 0) + (parseInt(form.capacity) || 0)
+                  return loc?.licensed_places != null && total > loc.licensed_places
+                    ? <div role="alert" style={{ marginTop: 4, fontSize: 11.5, color: "#8A5A10" }}>
+                        {`The groups at ${loc.name} would offer ${total} places; the licence allows ${loc.licensed_places}.`}
+                      </div>
+                    : null
+                })()}
               </MField>
               <MField label="Start date" required>
                 <MInput type="date" value={form.starts_at} onChange={e => setField("starts_at", e.target.value)} required />

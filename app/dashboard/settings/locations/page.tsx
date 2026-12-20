@@ -13,6 +13,9 @@ type Location = {
   postal_code: string | null
   city: string
   country: string
+  licensed_places?: number | null
+  classes_capacity?: number
+  capacity_warning?: string | null
 }
 
 type FormState = {
@@ -22,10 +25,11 @@ type FormState = {
   postal_code: string
   city: string
   country: string
+  licensed_places: string
 }
 
 const EMPTY_FORM: FormState = {
-  name: "", street: "", house_number: "", postal_code: "", city: "", country: "",
+  name: "", street: "", house_number: "", postal_code: "", city: "", country: "", licensed_places: "",
 }
 
 const inputStyle: React.CSSProperties = {
@@ -64,6 +68,7 @@ function LocationModal({
           postal_code:  mode.location.postal_code  ?? "",
           city:         mode.location.city,
           country:      mode.location.country,
+          licensed_places: mode.location.licensed_places != null ? String(mode.location.licensed_places) : "",
         }
       : EMPTY_FORM
   )
@@ -84,6 +89,7 @@ function LocationModal({
         ...form,
         house_number: form.house_number || null,
         postal_code:  form.postal_code  || null,
+        licensed_places: form.licensed_places.trim() ? Number(form.licensed_places) : null,
       }
       const res = await fetch(
         isEdit ? `/api/locations/${mode.location.id}` : "/api/locations",
@@ -147,6 +153,12 @@ function LocationModal({
               <FieldRow label="Postal code">
                 <input name="postal_code" value={form.postal_code} onChange={handleChange} style={inputStyle} placeholder="10115" />
               </FieldRow>
+              <FieldRow label="Licensed places">
+                <input name="licensed_places" type="number" min={1} max={1000} step={1} inputMode="numeric" value={form.licensed_places} onChange={handleChange} style={inputStyle} placeholder="e.g. 24" />
+              </FieldRow>
+            </div>
+            <div style={{ fontSize: 11.5, color: "var(--kh-ink-400)" }}>
+              Places in the operating licence (Bewilligung). You are warned when the groups at this location offer more places in total.
             </div>
           </div>
 
@@ -301,6 +313,15 @@ export default function LocationsSettingsPage() {
                 <div style={{ fontSize: 12, color: "var(--kh-ink-500)", marginTop: 2 }}>
                   {[loc.street, loc.house_number, loc.postal_code, loc.city, loc.country].filter(Boolean).join(", ")}
                 </div>
+                <div style={{ fontSize: 12, color: "var(--kh-ink-500)", marginTop: 2 }}>
+                  {loc.licensed_places != null ? `${loc.licensed_places} licensed places` : "Licensed places not entered"}
+                  {loc.classes_capacity != null && ` · groups offer ${loc.classes_capacity}`}
+                </div>
+                {loc.capacity_warning && (
+                  <div role="alert" style={{ marginTop: 6, padding: "6px 10px", background: "#FEF3E2", color: "#8A5A10", borderRadius: 8, fontSize: 12 }}>
+                    {loc.capacity_warning}
+                  </div>
+                )}
               </div>
               <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
                 <button

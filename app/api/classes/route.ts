@@ -5,6 +5,7 @@ import { ClassesService } from "@/app/api/modules/classes/classes.service"
 import { createClassSchema } from "@/app/api/modules/classes/classes.validation"
 import { can } from "@/lib/permissions/can"
 import { ZodError } from "zod"
+import { LocationService } from "@/app/api/modules/locations/location.service"
 
 export async function GET() {
   try {
@@ -32,7 +33,8 @@ export async function POST(req: NextRequest) {
     })
     const cls = await ClassesService.create(parsed, session.tenant_id)
     logActivity(session, "added", "Class", cls.name, { id: cls.id })
-    return NextResponse.json(cls, { status: 201 })
+    const location = await LocationService.capacityOf(cls.location_id, session.tenant_id).catch(() => null)
+    return NextResponse.json({ ...cls, capacity_warning: location?.capacity_warning ?? null }, { status: 201 })
   } catch (e) {
     if (e instanceof ZodError) return NextResponse.json({ error: e.issues[0]?.message ?? "Validation error" }, { status: 400 })
     const status = e instanceof Error && e.message === "Unauthorized" ? 401 : 500

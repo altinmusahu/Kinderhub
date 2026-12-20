@@ -12,6 +12,7 @@ const settingsNav = [
       { label: "General",   href: "/dashboard/settings/general"   },
       { label: "Currency", href: "/dashboard/settings/currency" },
       { label: "Locations", href: "/dashboard/settings/locations" },
+      { label: "Language", href: "/dashboard/settings/language" },
     ],
   },
   {

@@ -9,6 +9,7 @@ import { INCIDENT_TYPE_LABELS, NOTIFIED_METHOD_LABELS, SEVERITY_LABELS, STATUS_L
 import { AccessDenied } from "@/app/components/dashboard/AccessDenied"
 import MobileMenuButton from "@/app/components/dashboard/MobileMenuButton"
 import { formatDate } from "@/components/ui/helper"
+import { PdfDownload } from "@/app/components/PdfDownload"
 import { PrintButton } from "@/app/dashboard/classes/[id]/allergy-sheet/PrintButton"
 import { formatDateTimeDMY } from "../components/format"
 
@@ -65,7 +66,10 @@ export default async function IncidentReportPage({ params }: { params: Promise<{
             <span className="kh-breadcrumb-current">Report</span>
           </nav>
         </div>
-        <div className="kh-topbar-right"><PrintButton /></div>
+        <div className="kh-topbar-right" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <PdfDownload href={`/api/children/${i.kid_id}/incidents/${i.id}/pdf`} />
+          <PrintButton />
+        </div>
       </header>
 
       <div className="kh-content">

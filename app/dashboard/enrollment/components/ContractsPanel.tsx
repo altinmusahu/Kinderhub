@@ -212,7 +212,7 @@ function NewContractForm({ entry, ctx, onCancel, onCreated }: {
       <MGrid>
         <MField label="Template" required>
           <MSelect value={form.template_id} onChange={(e) => setForm((f) => ({ ...f, template_id: e.target.value }))}>
-            {ctx.templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            {ctx.templates.map((t) => <option key={t.id} value={t.id}>{t.name}{t.language ? ` (${t.language.toUpperCase()})` : ""}</option>)}
           </MSelect>
         </MField>
         <MField label="Class" required>

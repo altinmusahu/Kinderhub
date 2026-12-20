@@ -4,16 +4,18 @@ import { useEffect, useState } from "react"
 import type { ContractTemplate } from "@/app/api/modules/contract_templates/contract_templates.types"
 import { Spinner } from "@/components/ui/Spinner"
 import { formatDate } from "@/components/ui/helper"
+import { APP_LANGUAGES, LANGUAGE_NAMES, type AppLanguage } from "@/lib/locale"
 
 type FormState = {
   name: string
   type: string
   body: string
+  language: AppLanguage
   is_default: boolean
   is_active: boolean
 }
 
-const EMPTY_FORM: FormState = { name: "", type: "", body: "", is_default: false, is_active: true }
+const EMPTY_FORM: FormState = { name: "", type: "", body: "", language: "de", is_default: false, is_active: true }
 
 const TEMPLATE_TYPES = [
   "Enrollment Agreement",
@@ -64,7 +66,7 @@ export default function ContractTemplatesSettingsPage() {
 
   function openEdit(t: ContractTemplate) {
     setEditId(t.id)
-    setForm({ name: t.name, type: t.type, body: t.body, is_default: t.is_default, is_active: t.is_active })
+    setForm({ name: t.name, type: t.type, body: t.body, language: t.language ?? "de", is_default: t.is_default, is_active: t.is_active })
     setFormError(null)
     setShowForm(true)
   }
@@ -165,7 +167,7 @@ export default function ContractTemplatesSettingsPage() {
               <button className="kh-btn" onClick={closeForm} style={{ padding: "4px 10px" }}>✕</button>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+            <div className="kh-field-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14 }}>
               <div>
                 <label className="kh-label">Name *</label>
                 <input
@@ -187,6 +189,17 @@ export default function ContractTemplatesSettingsPage() {
                     <option key={t} value={t}>{t}</option>
                   ))}
                 </select>
+              </div>
+              <div>
+                <label className="kh-label">Language *</label>
+                <select
+                  className="kh-input"
+                  value={form.language}
+                  onChange={e => setForm(f => ({ ...f, language: e.target.value as AppLanguage }))}
+                >
+                  {APP_LANGUAGES.map(l => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}
+                </select>
+                <span style={{ fontSize: 11, color: "var(--kh-ink-400)" }}>Dates, weekdays and fees in contracts use this language. A Kita can keep one default per language.</span>
               </div>
             </div>
 
@@ -275,6 +288,7 @@ export default function ContractTemplatesSettingsPage() {
               <tr>
                 <th>Name</th>
                 <th>Type</th>
+                <th>Language</th>
                 <th>Status</th>
                 <th>Default</th>
                 <th>Updated</th>
@@ -295,6 +309,7 @@ export default function ContractTemplatesSettingsPage() {
                       {t.type}
                     </span>
                   </td>
+                  <td style={{ fontSize: 12 }}>{LANGUAGE_NAMES[t.language ?? "de"] ?? t.language}</td>
                   <td>
                     <button
                       onClick={() => toggleActive(t)}

@@ -60,6 +60,22 @@ export const ConsentService = {
     return { catalog: purposes, history, guardians: parents }
   },
 
+  /** For the consent PDF: current wording, each purpose's latest decision, and the family's guardians. */
+  async sheet(tenantId: string, kidId: string, familyId: string | null) {
+    const [purposes, current, parents] = await Promise.all([
+      this.purposes(tenantId), ConsentRepository.decisions(tenantId, [kidId]), guardians(tenantId, familyId),
+    ])
+    const names = new Map(parents.map(g => [g.id, g.name]))
+    return {
+      guardians: parents,
+      rows: purposes.map(p => {
+        const latest = current.find(d => d.purpose_key === p.key)
+        return { purpose: p, state: consentState(p, latest), since: latest?.created_at ?? null,
+          by: latest ? names.get(latest.given_by_parent_id) ?? null : null }
+      }),
+    }
+  },
+
   async hasConsent(tenantId: string, kidId: string, purpose: PurposeKey) {
     const [purposes, rows] = await Promise.all([
       ConsentService.purposes(tenantId), ConsentRepository.decisions(tenantId, [kidId]),

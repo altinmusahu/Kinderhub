@@ -44,6 +44,15 @@ export const LocationRepository = {
     return data
   },
 
+  /** location_id + capacity of the tenant's classes (optionally one location's). */
+  async classCapacities(tenantId: string, locationId?: string): Promise<{ location_id: string | null; capacity: number | null }[]> {
+    let q = supabaseAdmin.from("classes").select("location_id, capacity").eq("tenant_id", tenantId)
+    if (locationId) q = q.eq("location_id", locationId)
+    const { data, error } = await q
+    if (error) throw new Error(error.message)
+    return data ?? []
+  },
+
   async delete(id: string, tenantId: string): Promise<void> {
     const { error } = await supabaseAdmin
       .from("locations")

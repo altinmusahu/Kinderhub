@@ -53,6 +53,7 @@ export type ActivityEntity =
   | "Setting"
   | "Shift"
   | "Ratio report"
+  | "Supervision report"
   // Staff checks name only the staff member, never the check type or result (D6).
   | "Staff check"
   | "New-hire report"

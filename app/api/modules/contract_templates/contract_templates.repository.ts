@@ -34,16 +34,17 @@ export const ContractTemplatesRepository = {
     return data
   },
 
-  async findDefault(tenantId: string): Promise<ContractTemplate | null> {
+  /** The active default template, preferring one in `language` (a Kita can keep a default per language). */
+  async findDefault(tenantId: string, language?: string | null): Promise<ContractTemplate | null> {
     const { data, error } = await supabaseAdmin
       .from("contract_templates")
       .select("*")
       .eq("tenant_id", tenantId)
       .eq("is_default", true)
       .eq("is_active", true)
-      .maybeSingle()
+      .order("created_at", { ascending: true })
     if (error) throw new Error(error.message)
-    return data
+    return pickTemplate((data ?? []) as ContractTemplate[], language)
   },
 
   async create(payload: CreateContractTemplateDto): Promise<ContractTemplate> {
@@ -76,4 +77,9 @@ export const ContractTemplatesRepository = {
       .eq("tenant_id", tenantId)
     if (error) throw new Error(error.message)
   },
+}
+
+/** The first template in `language`, else German, else the oldest. */
+export function pickTemplate(templates: ContractTemplate[], language?: string | null): ContractTemplate | null {
+  return templates.find(t => t.language === language) ?? templates.find(t => (t.language ?? "de") === "de") ?? templates[0] ?? null
 }

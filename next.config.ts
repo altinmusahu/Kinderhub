@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/payroll/**": ["./node_modules/pdfkit/js/**"],
     "/api/billing/**": ["./node_modules/pdfkit/js/**"],
+    "/api/children/**": ["./node_modules/pdfkit/js/**"],
   },
 };
 

@@ -5,6 +5,7 @@ import { useState } from "react"
 import { X } from "lucide-react"
 import { Spinner } from "@/components/ui/Spinner"
 import { AHV_HELPER_TEXT } from "@/lib/identifiers"
+import { APP_LANGUAGES, LANGUAGE_NAMES } from "@/lib/locale"
 
 type Props = {
   familyId: string
@@ -29,13 +30,15 @@ type FormState = {
   date_of_birth: string
   address: string
   pick_up: boolean
+  /** "" = the organisation's default language. */
+  preferred_language: string
 }
 
 export default function AddParentModal({ familyId, onClose, onSuccess }: Props) {
   const [form, setForm] = useState<FormState>({
     firstname: "", lastname: "", phone_number: "",
     personal_number: "", date_of_birth: "", address: "",
-    pick_up: false,
+    pick_up: false, preferred_language: "",
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -53,7 +56,7 @@ export default function AddParentModal({ familyId, onClose, onSuccess }: Props) 
       const res = await fetch("/api/parents", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, family_id: familyId }),
+        body: JSON.stringify({ ...form, preferred_language: form.preferred_language || null, family_id: familyId }),
       })
       if (!res.ok) {
         const j = await res.json().catch(() => ({}))
@@ -127,6 +130,20 @@ export default function AddParentModal({ familyId, onClose, onSuccess }: Props) 
                   )}
                 </div>
               ))}
+            </div>
+
+            {/* Language for invoices, incident reports, consent forms and contracts */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <label htmlFor="parent-language" style={{ fontSize: 11.5, fontWeight: 600, color: "var(--kh-ink-600)", textTransform: "uppercase", letterSpacing: ".05em" }}>
+                Preferred language
+              </label>
+              <select
+                id="parent-language" value={form.preferred_language} style={inputStyle}
+                onChange={e => setForm(prev => ({ ...prev, preferred_language: e.target.value }))}
+              >
+                <option value="">Organisation default</option>
+                {APP_LANGUAGES.map(l => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}
+              </select>
             </div>
 
             {/* Pick-up toggle */}

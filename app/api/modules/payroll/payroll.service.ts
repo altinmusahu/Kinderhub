@@ -78,8 +78,13 @@ export const PayrollService = {
     // Archive one canonical PDF per slip before locking the run. A retry
     // resumes any interrupted batch. Draft documents are never downloadable.
     const pending = run.slips.filter(s => !s.pdf_document_id)
+    // Archived in each employee's language (their preference, else the organisation's default).
+    const languages = pending.length ? await repo.slipLanguages(tenant, pending.map(s => s.user_id)) : new Map<string, Language>()
     for (let i = 0; i < pending.length; i += 5) {
-      await Promise.all(pending.slice(i, i + 5).map(async s => repo.storePdf(tenant, s, await renderPayslip(s, "de"))))
+      await Promise.all(pending.slice(i, i + 5).map(async s => {
+        const language = languages.get(s.user_id) ?? "de"
+        return repo.storePdf(tenant, s, await renderPayslip(s, language), language)
+      }))
     }
     await repo.approve(tenant, run.run_id, session.sub)
   },
@@ -89,11 +94,17 @@ export const PayrollService = {
     return repo.personal(session.tenant_id, session.sub, year)
   },
 
-  async pdf(session: Session, id: string, language: Language, viewAll: boolean) {
+  /** language null = the employee's own language. The archived copy is served when it is in that language. */
+  async pdf(session: Session, id: string, requested: Language | null, viewAll: boolean) {
     const slip = await repo.approvedSlip(session.tenant_id, id, viewAll ? undefined : session.sub)
     if (!slip || (!viewAll && slip.user_id !== session.sub)) throw missing()
     await auditPayroll(session, "export", "payslip", [slip.user_id])
-    return language === "de" && slip.pdf_document_id ? repo.download(session.tenant_id, slip) : renderPayslip(slip, language)
+    const language = requested ?? (await repo.slipLanguages(session.tenant_id, [slip.user_id])).get(slip.user_id) ?? "de"
+    if (slip.pdf_document_id) {
+      const archived = await repo.download(session.tenant_id, slip)
+      if (archived.language === language) return { pdf: archived.pdf, language }
+    }
+    return { pdf: await renderPayslip(slip, language), language }
   },
 
   async annual(session: Session, year: string) {

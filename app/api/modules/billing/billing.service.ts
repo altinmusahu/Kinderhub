@@ -1,3 +1,5 @@
+import { resolveSupported } from "@/lib/locale"
+import { INVOICE_LANGUAGES } from "@/lib/billing/settings"
 import { addDays, localToday } from "@/lib/zurich-time"
 import { DEFAULT_DAY_UNITS, type DayUnits } from "@/lib/bookings"
 import { parseSwissAddress, splitStreet, type StructuredAddress } from "@/lib/billing/address"
@@ -128,7 +130,7 @@ async function invoiceOr404(tenantId: string, id: string): Promise<Invoice> {
   return inv
 }
 
-async function debtorFor(tenantId: string, inv: Invoice): Promise<{ name: string; address: StructuredAddress | null }> {
+async function debtorFor(tenantId: string, inv: Invoice): Promise<{ name: string; address: StructuredAddress | null; language?: string | null }> {
   if (!inv.family_id) {
     const program = inv.payer_type === "subsidy_program" && inv.payer_id ? await SubsidiesRepository.program(tenantId, inv.payer_id) : null
     const name = (program?.payer_name || program?.name || "Subsidy programme").slice(0, 70)
@@ -140,7 +142,9 @@ async function debtorFor(tenantId: string, inv: Invoice): Promise<{ name: string
   const name = first ? `${first.firstname} ${first.lastname}`.trim() : families[0]?.name ?? "Family"
   const withAddress = parents.find((p) => parseSwissAddress(p.address))
   const parsed = withAddress ? parseSwissAddress(withAddress.address) : null
-  return { name, address: parsed ? { name: name.slice(0, 70), ...parsed } : null }
+  // The family's language: the first guardian who chose one (else the billing settings' language).
+  const language = parents.find((p) => p.preferred_language)?.preferred_language ?? null
+  return { name, address: parsed ? { name: name.slice(0, 70), ...parsed } : null, language }
 }
 
 /** Account for the invoice's reference: QR-IBAN for a QRR reference, IBAN for SCOR. */
@@ -157,7 +161,7 @@ export async function pdfInput(tenantId: string, inv: Invoice, ctx: BillingConte
   const [lines, debtor] = await Promise.all([BillingRepository.lines(tenantId, [inv.id]), debtorFor(tenantId, inv)])
   const vatMinor = inv.total_minor - inv.subtotal_minor
   return {
-    language: ctx.settings.language,
+    language: resolveSupported(INVOICE_LANGUAGES, debtor.language, ctx.settings.language),
     currency: codeOf(ctx, inv.currency_id),
     creditor: ctx.creditor,
     account: accountFor(ctx, inv.qr_reference),

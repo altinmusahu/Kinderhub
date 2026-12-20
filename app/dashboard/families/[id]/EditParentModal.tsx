@@ -6,6 +6,7 @@ import { X } from "lucide-react"
 import type { FamilyParent } from "@/app/api/modules/families/families.types"
 import { Spinner } from "@/components/ui/Spinner"
 import { AHV_HELPER_TEXT } from "@/lib/identifiers"
+import { APP_LANGUAGES, LANGUAGE_NAMES } from "@/lib/locale"
 
 type Props = {
   parent: FamilyParent
@@ -30,6 +31,8 @@ type FormState = {
   date_of_birth: string
   address: string
   pick_up: boolean
+  /** "" = the organisation's default language. */
+  preferred_language: string
 }
 
 export default function EditParentModal({ parent, onClose, onSuccess }: Props) {
@@ -41,6 +44,7 @@ export default function EditParentModal({ parent, onClose, onSuccess }: Props) {
     date_of_birth:   parent.date_of_birth   ?? "",
     address:         parent.address         ?? "",
     pick_up:         parent.pick_up         ?? false,
+    preferred_language: parent.preferred_language ?? "",
   })
   const [saving, setSaving] = useState(false)
   const [error, setError]   = useState<string | null>(null)
@@ -58,7 +62,7 @@ export default function EditParentModal({ parent, onClose, onSuccess }: Props) {
       const res = await fetch(`/api/parents/${parent.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, preferred_language: form.preferred_language || null }),
       })
       if (!res.ok) {
         const j = await res.json().catch(() => ({}))
@@ -134,6 +138,21 @@ export default function EditParentModal({ parent, onClose, onSuccess }: Props) {
                   )}
                 </div>
               ))}
+            </div>
+
+            {/* Language for invoices, incident reports, consent forms and contracts */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <label htmlFor="parent-language" style={{ fontSize: 11.5, fontWeight: 600, color: "var(--kh-ink-600)", textTransform: "uppercase", letterSpacing: ".05em" }}>
+                Preferred language
+              </label>
+              <select
+                id="parent-language" value={form.preferred_language} style={inputStyle}
+                onChange={e => setForm(prev => ({ ...prev, preferred_language: e.target.value }))}
+              >
+                <option value="">Organisation default</option>
+                {APP_LANGUAGES.map(l => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}
+              </select>
+              <span style={{ fontSize: 11, color: "var(--kh-ink-400)" }}>Invoices, incident reports, consent forms and contracts use this language.</span>
             </div>
 
             {/* Pick-up toggle */}

@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { externalReferenceSchema, externalReferenceUpdateSchema } from "@/lib/identifiers"
+import { preferredLanguageSchema } from "@/lib/locale-settings"
 
 export const createParentsSchema = z.object({
   family_id:       z.string().min(1, "Family is required"),
@@ -25,6 +26,11 @@ export const updateParentsSchema = createParentsSchema.partial()
 export const parentIdentifiersSchema = z.object({
   // An absent field must stay absent, not become null (which would clear it).
   personal_number: externalReferenceUpdateSchema,
+})
+
+/** preferred_language on create / update: a language, null (= organisation default) or absent (unchanged). */
+export const parentLanguageSchema = z.object({
+  preferred_language: preferredLanguageSchema.optional(),
 })
 
 export type CreateParentInput = z.infer<typeof createParentsSchema>

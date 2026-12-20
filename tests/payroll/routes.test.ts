@@ -126,12 +126,15 @@ describe("draft through approval", () => {
     vi.spyOn(repo, "run").mockResolvedValue(draftRun)
     vi.mocked(repo.rates).mockResolvedValueOnce({ ...rates, ahv_bp: 600 })
     const store = vi.spyOn(repo, "storePdf").mockRejectedValueOnce(new Error("upload failed")).mockResolvedValue()
+    // The archived copy is rendered in each employee's language.
+    vi.spyOn(repo, "slipLanguages").mockResolvedValue(new Map([[user, "fr" as const]]))
     const lock = vi.spyOn(repo, "approve").mockResolvedValue()
     expect((await approve(post(ref))).status).toBe(409)
     expect(store).not.toHaveBeenCalled()
     expect((await approve(post(ref))).status).toBe(500)
     expect(lock).not.toHaveBeenCalled()
     expect((await approve(post(ref))).status).toBe(200)
+    expect(store).toHaveBeenLastCalledWith(tenant, expect.objectContaining({ user_id: user }), expect.any(Buffer), "fr")
     expect(lock).toHaveBeenCalledWith(tenant, run_id, actor)
   })
   it("does not discard or reapprove an approved month", async () => {

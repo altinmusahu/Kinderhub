@@ -9,6 +9,7 @@ import { ConsentBadge } from "@/components/consent/Badges"
 import { useConsentFields } from "@/components/consent/ConsentFields"
 import { Modal } from "@/components/ui/Modal"
 import { formatDate } from "@/components/ui/helper"
+import { PdfDownload } from "@/app/components/PdfDownload"
 
 type Form = { id: string; category: string; file_url: string | null; created_at: string }
 type Action = "link" | "paper" | Purpose
@@ -153,6 +154,8 @@ export function ConsentsTab({ kidId }: { kidId: string }) {
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="kh-card-title mr-auto">Consents</h2>
         <button className="kh-btn" onClick={reload}>Refresh</button>
+        {profile && <PdfDownload href={url + "/consents/pdf"} label="Consents PDF" />}
+        {profile && <PdfDownload href={url + "/consents/pdf?blank=1"} label="Blank form" />}
         {profile?.canEdit && !noGuardian && <>
           <button className="kh-btn" onClick={() => setAction("link")}><Link2 size={14} /> Guardian link</button>
           <button className="kh-btn kh-btn--primary" onClick={() => setAction("paper")}><FileText size={14} /> Paper form</button>

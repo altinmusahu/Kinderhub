@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin"
 import { can, hasAnyAccess } from "@/lib/permissions/can"
 import { ParentsService } from "@/app/api/modules/parents/parents.service"
 import { PARENT_COLUMNS } from "@/app/api/modules/parents/parents.repository"
-import { parentIdentifiersSchema } from "@/app/api/modules/parents/parents.validation"
+import { parentIdentifiersSchema, parentLanguageSchema } from "@/app/api/modules/parents/parents.validation"
 import { ZodError } from "zod"
 
 export async function GET() {
@@ -32,6 +32,7 @@ export async function POST(req: NextRequest) {
     if (!allowed) return NextResponse.json({ error: "You don't have permission to add parents to this family" }, { status: 403 })
 
     const { personal_number } = parentIdentifiersSchema.parse(body)
+    const { preferred_language } = parentLanguageSchema.parse(body)
 
     // A guardian with legal custody needs a custody file. Whether one exists is derived from
     // custody documents (lib/custody.ts), so the family shows the "missing file" warning until
@@ -55,6 +56,7 @@ export async function POST(req: NextRequest) {
         work_phone_number:               body.work_phone_number || null,
         has_legal_custody:               hasLegalCustody,
         custody_notes:                   body.custody_notes     || null,
+        preferred_language:              preferred_language ?? null,
       })
       .select(PARENT_COLUMNS)
       .single()

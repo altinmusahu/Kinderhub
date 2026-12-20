@@ -5,7 +5,7 @@ import { CreateParentInput } from "./parents.validation"
 // Explicit list, never "*": legacy columns (has_legal_custody_file_uploaded) must not leak into
 // responses, and the list matches the Parents type.
 export const PARENT_COLUMNS =
-  "id, family_id, firstname, lastname, date_of_birth, personal_number, is_active, phone_number, address, pick_up, tenant_id, created_at, email, work_phone_number, has_legal_custody, custody_notes"
+  "id, family_id, firstname, lastname, date_of_birth, personal_number, is_active, phone_number, address, pick_up, tenant_id, created_at, email, work_phone_number, has_legal_custody, custody_notes, preferred_language"
 
 export const ParentsRepository = {
   async findAll(tenantId: string): Promise<Parents[]> {

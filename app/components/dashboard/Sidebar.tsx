@@ -6,10 +6,15 @@ import { useState } from "react"
 import {
   LayoutDashboard, Users, UserSquare2, BookOpen,
   Receipt, MessageSquare, FileText, Calendar, Settings,
-  PanelLeftClose, PanelLeftOpen, X, Utensils, LogOut, ClipboardList, CalendarClock, ShieldCheck, ShieldAlert, Flag, Wallet,
+  PanelLeftClose, PanelLeftOpen, X, Utensils, LogOut, ClipboardList, CalendarClock, ShieldCheck, ShieldAlert, Flag, FileBarChart, Languages, Wallet,
 } from "lucide-react"
 import type { PermissionLevel, ResourceKey } from "@/lib/permissions/resources"
 import { initialsFromName } from "@/components/ui/helper"
+import { useI18n } from "@/app/components/I18nProvider"
+import type { AppMessages } from "@/lib/app-messages"
+import { APP_LANGUAGES, LANGUAGE_NAMES, type AppLanguage } from "@/lib/locale"
+
+type NavKey = keyof AppMessages["nav"]
 
 function ArchMarkSVG({ size = 32 }: { size?: number }) {
   const W = 120, H = 132
@@ -37,28 +42,29 @@ function ArchMarkSVG({ size = 32 }: { size?: number }) {
 // badge: "families" | "staff" | "classes" reads a live count from navCounts at render time;
 // a literal number keeps the old hardcoded value (no backend to count from yet); null hides it.
 const WORKSPACE_ITEMS = [
-  { href: "/dashboard",           icon: LayoutDashboard, label: "Overview",  badge: null,      resources: null },
-  { href: "/dashboard/families",  icon: Users,           label: "Families",  badge: "families" as const, resources: ["families"] },
-  { href: "/dashboard/enrollment", icon: ClipboardList,  label: "Enrollment", badge: null,    resources: ["enrollment"] },
-  { href: "/dashboard/staff",     icon: UserSquare2,     label: "Staff",     badge: "staff" as const,    resources: ["staff"] },
-  { href: "/dashboard/staff/roster", icon: CalendarClock, label: "Roster",   badge: null,      resources: ["roster"] },
-  { href: "/dashboard/staff/compliance", icon: ShieldCheck, label: "Staff checks", badge: null, resources: ["staff_checks"] },
+  { key: "overview", href: "/dashboard",           icon: LayoutDashboard, label: "Overview",  badge: null,      resources: null },
+  { key: "families", href: "/dashboard/families",  icon: Users,           label: "Families",  badge: "families" as const, resources: ["families"] },
+  { key: "enrollment", href: "/dashboard/enrollment", icon: ClipboardList,  label: "Enrollment", badge: null,    resources: ["enrollment"] },
+  { key: "staff", href: "/dashboard/staff",     icon: UserSquare2,     label: "Staff",     badge: "staff" as const,    resources: ["staff"] },
+  { key: "roster", href: "/dashboard/staff/roster", icon: CalendarClock, label: "Roster",   badge: null,      resources: ["roster"] },
+  { key: "supervision", href: "/dashboard/staff/supervision", icon: FileBarChart, label: "Supervision report", badge: null, resources: ["roster"] },
+  { key: "staffChecks", href: "/dashboard/staff/compliance", icon: ShieldCheck, label: "Staff checks", badge: null, resources: ["staff_checks"] },
   // Owner + named leads only (permissions.child_protection is set by the layout, never by a role).
-  { href: "/dashboard/child-protection", icon: ShieldAlert, label: "Child protection", badge: null, resources: ["child_protection"] },
-  { href: "/dashboard/classes",   icon: BookOpen,        label: "Classes",   badge: "classes" as const,  resources: ["classes"] },
-  { href: "/dashboard/food-menus", icon: Utensils,       label: "Food & menus", badge: null,   resources: ["food_supplies", "curriculum"] },
-  { href: "/dashboard/billing",   icon: Receipt,         label: "Billing",   badge: 9,         resources: ["billing"] },
-  { href: "/dashboard/payroll", icon: Wallet, label: "Payslips", badge: null, resources: null },
-  { href: "/dashboard/messages",  icon: MessageSquare,   label: "Messages",  badge: 3,         resources: ["messages"] },
-  { href: "/dashboard/documents", icon: FileText,        label: "Documents", badge: null,      resources: ["documents"] },
-] satisfies { href: string; icon: typeof Users; label: string; badge: number | "families" | "staff" | "classes" | null; resources: ResourceKey[] | null }[]
+  { key: "childProtection", href: "/dashboard/child-protection", icon: ShieldAlert, label: "Child protection", badge: null, resources: ["child_protection"] },
+  { key: "classes", href: "/dashboard/classes",   icon: BookOpen,        label: "Classes",   badge: "classes" as const,  resources: ["classes"] },
+  { key: "foodMenus", href: "/dashboard/food-menus", icon: Utensils,       label: "Food & menus", badge: null,   resources: ["food_supplies", "curriculum"] },
+  { key: "billing", href: "/dashboard/billing",   icon: Receipt,         label: "Billing",   badge: 9,         resources: ["billing"] },
+  { key: "payslips", href: "/dashboard/payroll", icon: Wallet, label: "Payslips", badge: null, resources: null },
+  { key: "messages", href: "/dashboard/messages",  icon: MessageSquare,   label: "Messages",  badge: 3,         resources: ["messages"] },
+  { key: "documents", href: "/dashboard/documents", icon: FileText,        label: "Documents", badge: null,      resources: ["documents"] },
+] satisfies { key: NavKey; href: string; icon: typeof Users; label: string; badge: number | "families" | "staff" | "classes" | null; resources: ResourceKey[] | null }[]
 
 const TOOLS_ITEMS = [
-  { href: "/dashboard/calendar", icon: Calendar, label: "Calendar", resources: ["calendar"] },
+  { key: "calendar", href: "/dashboard/calendar", icon: Calendar, label: "Calendar", resources: ["calendar"] },
   // Every staff member can report a concern (write-only).
-  { href: "/dashboard/report-concern", icon: Flag, label: "Report a concern", resources: null },
-  { href: "/dashboard/settings", icon: Settings, label: "Settings", resources: ["settings"] },
-] satisfies { href: string; icon: typeof Calendar; label: string; resources: ResourceKey[] | null }[]
+  { key: "reportConcern", href: "/dashboard/report-concern", icon: Flag, label: "Report a concern", resources: null },
+  { key: "settings", href: "/dashboard/settings", icon: Settings, label: "Settings", resources: ["settings"] },
+] satisfies { key: NavKey; href: string; icon: typeof Calendar; label: string; resources: ResourceKey[] | null }[]
 
 // A nav item is visible if it has no resource gate, or at least one of its resources is above "none"
 function isVisible(resources: ResourceKey[] | null, permissions: Record<ResourceKey, PermissionLevel>): boolean {
@@ -106,6 +112,7 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onMob
   // Determine if labels should show: desktop expanded OR mobile open
   const showLabels = isMobileExpanded || !collapsed
 
+  const { t, lang } = useI18n()
   const workspaceItems = WORKSPACE_ITEMS.filter((item) => isVisible(item.resources, permissions))
   const toolsItems = TOOLS_ITEMS.filter((item) => isVisible(item.resources, permissions))
   const activeWorkspaceHref = workspaceItems
@@ -181,9 +188,10 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onMob
 
       {/* Workspace */}
       <div className="kh-sidebar-section" style={{ flex: 1, overflowY: "auto" }}>
-        {showLabels && <div className="kh-sidebar-section-label">Workspace</div>}
+        {showLabels && <div className="kh-sidebar-section-label">{t("nav.workspace")}</div>}
         <nav className="kh-sidebar-nav">
-          {workspaceItems.map(({ href, icon: Icon, label, badge: rawBadge }) => {
+          {workspaceItems.map(({ key, href, icon: Icon, badge: rawBadge }) => {
+            const label = t(`nav.${key}`)
             // The longest matching link wins, so /dashboard/staff/roster highlights Roster, not Staff.
             const active = href === activeWorkspaceHref
             const badge = resolveBadge(rawBadge, navCounts)
@@ -206,9 +214,10 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onMob
 
       {/* Tools */}
       <div className="kh-sidebar-section">
-        {showLabels && <div className="kh-sidebar-section-label">Tools</div>}
+        {showLabels && <div className="kh-sidebar-section-label">{t("nav.tools")}</div>}
         <nav className="kh-sidebar-nav">
-          {toolsItems.map(({ href, icon: Icon, label }) => {
+          {toolsItems.map(({ key, href, icon: Icon }) => {
+            const label = t(`nav.${key}`)
             const active = pathname === href || pathname.startsWith(href)
             return (
               <Link
@@ -232,12 +241,13 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onMob
           <SidebarAvatar name={currentUser.name} avatarUrl={currentUser.avatarUrl} />
           <div className="kh-sidebar-user-info" style={{ flex: 1, minWidth: 0 }}>
             <div className="kh-sidebar-user-name">{currentUser.name}</div>
+            <LanguagePicker current={lang} label={t("nav.language")} />
           </div>
           <button
             onClick={handleLogout}
             disabled={loggingOut}
             className="kh-sidebar-toggle"
-            title="Log out"
+            title={t("nav.logout")}
             style={{ flexShrink: 0 }}
           >
             <LogOut size={14} />
@@ -250,12 +260,42 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onMob
             onClick={handleLogout}
             disabled={loggingOut}
             className="kh-sidebar-toggle"
-            title="Log out"
+            title={t("nav.logout")}
           >
             <LogOut size={14} />
           </button>
         </div>
       )}
     </aside>
+  )
+}
+
+/** "My language" for everyone (PUT /api/me/language); the page reloads in the new language. */
+function LanguagePicker({ current, label }: { current: AppLanguage; label: string }) {
+  const router = useRouter()
+  const [saving, setSaving] = useState(false)
+  async function change(language: AppLanguage) {
+    setSaving(true)
+    try {
+      const res = await fetch("/api/me/language", {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preferred_language: language }),
+      })
+      if (res.ok) router.refresh()
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <label style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, color: "var(--kh-ink-400)", marginTop: 2 }} title={label}>
+      <Languages size={11} aria-hidden />
+      <span className="sr-only">{label}</span>
+      <select
+        value={current} disabled={saving} aria-label={label}
+        onChange={(e) => change(e.target.value as AppLanguage)}
+        style={{ border: "none", background: "transparent", color: "inherit", fontSize: 11, padding: 0, cursor: "pointer", outline: "none" }}
+      >
+        {APP_LANGUAGES.map((l) => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}
+      </select>
+    </label>
   )
 }

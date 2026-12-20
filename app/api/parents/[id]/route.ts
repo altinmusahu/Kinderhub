@@ -3,7 +3,7 @@ import { getTenant } from "@/lib/get-tenant"
 import { logActivity } from "@/lib/log-activity"
 import { ParentsRepository } from "@/app/api/modules/parents/parents.repository"
 import { can } from "@/lib/permissions/can"
-import { parentIdentifiersSchema } from "@/app/api/modules/parents/parents.validation"
+import { parentIdentifiersSchema, parentLanguageSchema } from "@/app/api/modules/parents/parents.validation"
 import { ZodError } from "zod"
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -19,6 +19,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
     const body = await req.json()
     const { personal_number } = parentIdentifiersSchema.parse(body)
+    const { preferred_language } = parentLanguageSchema.parse(body)
 
     // Only fields the caller sends are written (a narrow call used to reset phone, address,
     // personal number, pick-up and active status to their defaults). "Custody file uploaded" is
@@ -38,6 +39,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       work_phone_number:               given(body.work_phone_number, (v) => v || null),
       has_legal_custody:               given(body.has_legal_custody),
       custody_notes:                   given(body.custody_notes, (v) => v || null),
+      preferred_language:              preferred_language,
     } as Parameters<typeof ParentsRepository.update>[2])
 
     logActivity(session, "updated", "Parent", `${updated.firstname ?? existing.firstname} ${updated.lastname ?? existing.lastname}`, { id })

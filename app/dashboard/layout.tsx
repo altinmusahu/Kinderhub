@@ -7,6 +7,9 @@ import { UserProfilesService } from "@/app/api/modules/user_profiles/user_profil
 import { UserProfilesRepository } from "@/app/api/modules/user_profiles/user_profiles.repository"
 import { RESOURCES, type PermissionLevel, type ResourceKey } from "@/lib/permissions/resources"
 import { isChildProtectionLead } from "@/lib/permissions/child-protection"
+import { userLanguage } from "@/lib/i18n"
+import { getAppMessages } from "@/lib/app-messages"
+import { I18nProvider } from "@/app/components/I18nProvider"
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const { items, error } = await fetchActivityItems()
@@ -51,9 +54,14 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   // Never from a role: the Owner and the named child-protection leads only.
   permissions.child_protection = (await isChildProtectionLead(session).catch(() => false)) ? "full" : "none"
 
+  // The user's language (their choice, else the organisation's default) for the whole dashboard.
+  const { language } = await userLanguage(session).catch(() => ({ language: "de" as const }))
+
   return (
-    <DashboardShell activityItems={items} activityError={error} currentUser={currentUser} permissions={permissions} navCounts={navCounts}>
-      {children}
-    </DashboardShell>
+    <I18nProvider lang={language} messages={getAppMessages(language)}>
+      <DashboardShell activityItems={items} activityError={error} currentUser={currentUser} permissions={permissions} navCounts={navCounts}>
+        {children}
+      </DashboardShell>
+    </I18nProvider>
   )
 }

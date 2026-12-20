@@ -8,8 +8,10 @@ import { download, payroll } from "../../_shared"
 
 export const GET = (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => payroll("personal", async session => {
   const id = z.string().uuid().parse((await params).id)
-  const lang = languageSchema.parse(req.nextUrl.searchParams.get("lang") ?? "de")
-  const pdf = await PayrollService.pdf(session, id, lang, await canViewStaffPay(session))
+  // No ?lang= → the employee's own language (their preference, else the organisation's default).
+  const raw = req.nextUrl.searchParams.get("lang")
+  const lang = raw ? languageSchema.parse(raw) : null
+  const { pdf, language } = await PayrollService.pdf(session, id, lang, await canViewStaffPay(session))
   await logActivity(session, "exported", "Payslip", undefined, { id })
-  return download(pdf, "application/pdf", `payslip-${id}-${lang}.pdf`)
+  return download(pdf, "application/pdf", `payslip-${id}-${language}.pdf`)
 })

@@ -17,8 +17,8 @@ export const ContractTemplatesService = {
     return template
   },
 
-  async getDefault(tenantId: string): Promise<ContractTemplate | null> {
-    return ContractTemplatesRepository.findDefault(tenantId)
+  async getDefault(tenantId: string, language?: string | null): Promise<ContractTemplate | null> {
+    return ContractTemplatesRepository.findDefault(tenantId, language)
   },
 
   async create(tenantId: string, input: CreateContractTemplateInput): Promise<ContractTemplate> {
@@ -27,6 +27,7 @@ export const ContractTemplatesService = {
       name:       input.name,
       type:       input.type,
       body:       input.body,
+      language:   input.language,
       is_default: input.is_default,
       is_active:  input.is_active,
     })

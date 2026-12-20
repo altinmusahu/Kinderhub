@@ -131,8 +131,16 @@ export const RatioService = {
     const [y, m] = month.split("-").map(Number)
     const last = new Date(Date.UTC(y, m, 0)).getUTCDate()
     const monthEnd = `${month}-${String(last).padStart(2, "0")}`
+    const report = await RatioService.rangeReport(tenantId, from, monthEnd, opts)
+    return { month, ...report, from }
+  },
+
+  /** Ratio per class and day over [from, to] (to capped at today): check-ins where taken, else bookings. */
+  async rangeReport(tenantId: string, from: string, until: string, opts: { locationId?: string; now?: Date } = {}): Promise<{
+    from: string; to: string; rows: ReportRow[]; summary: ReportSummaryRow[]; rules: RatioRules
+  }> {
     const today = localToday(opts.now ?? new Date())
-    const to = monthEnd < today ? monthEnd : today
+    const to = until < today ? until : today
     const [rules, classes, locations, records] = await Promise.all([
       RatioService.rules(tenantId),
       RatioRepository.classes(tenantId, { locationId: opts.locationId }),
@@ -178,6 +186,6 @@ export const RatioService = {
         compliant_percent: open ? Math.round(((open - breach) / open) * 1000) / 10 : 100,
       }
     })
-    return { month, from, to, rows, summary, rules }
+    return { from, to, rows, summary, rules }
   },
 }
