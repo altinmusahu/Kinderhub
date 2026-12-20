@@ -51,6 +51,8 @@ export type InvoiceLine = {
   amount_minor: number
   line_type: LineType
   position: number
+  kid_subsidy_id: string | null
+  source_billing_id: string | null
   created_at: string
 }
 
@@ -108,6 +110,8 @@ export type RunPreview = {
   label: string
   currency: string
   families: (FamilyDraft & { already_invoiced: string | null })[]
+  /** What each subsidy programme will be invoiced for the families ready to bill. */
+  programs: { program_id: string; program_name: string; children: number; total_minor: number }[]
   totals: { families: number; billable: number; total_minor: number; warnings: number }
 }
 

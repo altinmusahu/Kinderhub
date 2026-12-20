@@ -59,6 +59,9 @@ export type ActivityEntity =
   | "Billing run"
   | "Bank import"
   | "Billing export"
+  // Subsidies: programmes and a child's decisions (activities name the child, never amounts).
+  | "Subsidy programme"
+  | "Child subsidy"
 
 // `ref.id` is the id of the record the activity is about (the kid, parent, document…). It is
 // what lets a detail page list only its own activity (ActivitiesService.getForEntities); rows

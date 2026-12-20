@@ -53,6 +53,9 @@ export default async function KidProfilePage({ params }: { params: Promise<{ id:
     canViewIncidentsOf(session, kid.class_id),
   ])
 
+  // Subsidies follow billing access (amounts, programme invoices).
+  const [subsidies, subsidiesEdit] = await Promise.all([can(session, "billing", "view"), can(session, "billing", "edit")])
+
   // Weekday bookings: visible to anyone who can see the child; edited with enrollment:edit.
   const enrollmentLevel = await getMyPermissionLevel(session, "enrollment")
   const bookingsEdit = enrollmentLevel === "edit" || enrollmentLevel === "full"
@@ -126,7 +129,7 @@ export default async function KidProfilePage({ params }: { params: Promise<{ id:
           guardians={guardians.map((g) => ({ id: g.id, name: g.name, phone_number: g.phone_number }))}
           staff={staff}
           viewerId={session.sub}
-          access={{ health: health.view, attendance, incidents, documents: docsView, documentsEdit: docsEdit, careEdit, bookingsEdit }}
+          access={{ health: health.view, attendance, incidents, documents: docsView, documentsEdit: docsEdit, careEdit, bookingsEdit, subsidies, subsidiesEdit }}
           bookingClasses={bookingClasses}
         />
       </div>

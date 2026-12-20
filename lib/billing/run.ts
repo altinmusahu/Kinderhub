@@ -9,11 +9,15 @@
 // Pro rata: a booking that starts / ends within the month pays the share of the month's booked
 // day units it covers (opening weekdays of the class × the booked day values).
 
-import { scheduleWeekdays, type BookingDayValue, type DayUnits, type Weekday } from "@/lib/bookings"
+import type { DayUnits } from "@/lib/bookings"
 import { ageInMonthsOn } from "@/lib/ratio-engine"
-import { addDays, weekdayOf } from "@/lib/zurich-time"
+import { bookedDates, fullMonthUnits, monthInfo, previousMonth, unitsOf, type MonthInfo, type RunBooking, type RunClass } from "./calendar"
 import { lineAmount, percentOf, roundQuantity, sumMinor } from "./money"
 import type { BillingRules } from "./settings"
+import { kidSubsidies, type KidSubsidySummary, type RunSubsidy } from "./subsidy"
+
+export { bookedDates, monthInfo, previousMonth }
+export type { MonthInfo, RunBooking, RunClass }
 
 export const LINE_TYPES = ["tuition", "meal", "extra", "discount", "subsidy", "fee"] as const
 export type LineType = typeof LINE_TYPES[number]
@@ -43,18 +47,8 @@ export type RunTariff = {
   income_bands: IncomeBand[] | null
 }
 
-export type RunBooking = {
-  id: string
-  kid_id: string
-  class_id: string
-  valid_from: string
-  valid_until: string | null
-  days: Partial<Record<Weekday, BookingDayValue>>
-  care_percentage: number
-}
 
 export type RunKid = { id: string; name: string; date_of_birth: string | null }
-export type RunClass = { id: string; location_id: string | null; schedule: Record<string, unknown> | null }
 export type RunContract = { booking_id: string; monthly_fee_minor: number; currency_id: string | null }
 
 export type DraftLine = {
@@ -65,6 +59,10 @@ export type DraftLine = {
   unit_price_minor: number
   amount_minor: number
   line_type: LineType
+  /** 'subsidy' lines: the decision they come from (parent invoice and programme invoice). */
+  kid_subsidy_id?: string | null
+  /** Programme invoice lines: the family invoice that carries the matching deduction. */
+  source_billing_id?: string | null
 }
 
 export type FamilyDraft = {
@@ -77,50 +75,17 @@ export type FamilyDraft = {
   warnings: string[]
   /** false when the invoice can't be created (nothing to bill, or a negative total). */
   billable: boolean
+  /** Children with a subsidy deducted: care total = parent share + subsidies (exact). */
+  subsidies: KidSubsidySummary[]
 }
 
-export type MonthInfo = { month: string; start: string; end: string; label: string }
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
-export function monthInfo(month: string): MonthInfo {
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("Use YYYY-MM")
-  const [y, m] = month.split("-").map(Number)
-  const last = new Date(Date.UTC(y, m, 0)).getUTCDate()
-  return { month, start: `${month}-01`, end: `${month}-${String(last).padStart(2, "0")}`, label: `${MONTHS[m - 1]} ${y}` }
-}
 
-export function previousMonth(month: string): string {
-  const [y, m] = month.split("-").map(Number)
-  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`
-}
 
-function datesBetween(from: string, to: string): string[] {
-  const out: string[] = []
-  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d)
-  return out
-}
 
-/** Day units of a booked day value (full 1, half 0.5 by default; booking.day_units). */
-function unitsOf(v: BookingDayValue | undefined, units: DayUnits): number {
-  return v === "full" ? units.full : v === "half_am" ? units.half_am : v === "half_pm" ? units.half_pm : 0
-}
 
-/** The booking's day value on each date of [from, to] the class is open and the booking covers. */
-export function bookedDates(b: RunBooking, cls: RunClass | undefined, from: string, to: string): { date: string; value: BookingDayValue }[] {
-  const open = new Set(scheduleWeekdays(cls?.schedule ?? null))
-  const start = b.valid_from > from ? b.valid_from : from
-  const end = b.valid_until && b.valid_until < to ? b.valid_until : to
-  if (start > end) return []
-  return datesBetween(start, end)
-    .map((date) => ({ date, value: (b.days[weekdayOf(date) as Weekday] ?? "none") as BookingDayValue }))
-    .filter((d) => d.value !== "none" && open.has(weekdayOf(d.date) as Weekday))
-}
 
-/** Booked day units in the month if the booking covered all of it (the pro-rata denominator). */
-function fullMonthUnits(b: RunBooking, cls: RunClass | undefined, m: MonthInfo, units: DayUnits): number {
-  return bookedDates({ ...b, valid_from: m.start, valid_until: m.end }, cls, m.start, m.end).reduce((s, d) => s + unitsOf(d.value, units), 0)
-}
 
 export function chooseTariff(
   tariffs: RunTariff[],
@@ -242,6 +207,9 @@ export type FamilyRunInput = {
   rules: BillingRules
   units: DayUnits
   vat: { enabled: boolean; rate_percent: number }
+  /** The family's children's subsidy decisions overlapping the month (any status). */
+  subsidies?: RunSubsidy[]
+  currency_code?: string
 }
 
 export function draftFamilyInvoice(input: FamilyRunInput): FamilyDraft {
@@ -304,11 +272,35 @@ export function draftFamilyInvoice(input: FamilyRunInput): FamilyDraft {
     })
   }
 
+  // Subsidies, after the discounts: capped at each child's care total (lib/billing/subsidy.ts).
+  const subsidies: KidSubsidySummary[] = []
+  if (input.subsidies?.length) {
+    for (const kid of input.kids) {
+      const own = bookings.filter((b) => b.kid_id === kid.id)
+      if (!own.length) continue
+      const careTotal = sumMinor(lines.filter((l) => l.kid_id === kid.id && (l.line_type === "tuition" || l.line_type === "discount")).map((l) => l.amount_minor))
+      const r = kidSubsidies({
+        month: m, kid: { id: kid.id, name: kid.name }, units: input.units, currency_id: input.currency_id, currency_code: input.currency_code,
+        care_total_minor: careTotal, subsidies: input.subsidies,
+        bookings: own.map((b) => {
+          const t = lines.filter((l) => l.line_type === "tuition" && l.booking_id === b.id)
+          return { booking: b, cls: input.classes.get(b.class_id), tuition_minor: t.length ? sumMinor(t.map((l) => l.amount_minor)) : null }
+        }),
+      })
+      lines.push(...r.lines)
+      warnings.push(...r.warnings)
+      if (r.summary) subsidies.push(r.summary)
+    }
+  }
+
   const subtotal = sumMinor(lines.map((l) => l.amount_minor))
   const vat = input.vat.enabled && subtotal > 0 ? percentOf(subtotal, input.vat.rate_percent) : 0
-  const billable = subtotal > 0
+  // Fully subsidised (parent share 0) still gets an invoice: it carries the deduction that the
+  // programme's invoice mirrors, and is issued as a statement with nothing to pay.
+  const hasSubsidy = lines.some((l) => l.line_type === "subsidy")
+  const billable = subtotal > 0 || (subtotal === 0 && hasSubsidy)
   if (subtotal < 0) warnings.push("The credits exceed the charges: no invoice (enter the credit by hand)")
-  if (subtotal === 0 && lines.length) warnings.push("The total is 0: no invoice")
+  if (subtotal === 0 && lines.length && !hasSubsidy) warnings.push("The total is 0: no invoice")
   if (!lines.length && !warnings.length) warnings.push("Nothing booked this month")
-  return { family_id: input.family.id, family_name: input.family.name, lines, subtotal_minor: subtotal, vat_minor: vat, total_minor: subtotal + vat, warnings, billable }
+  return { family_id: input.family.id, family_name: input.family.name, lines, subtotal_minor: subtotal, vat_minor: vat, total_minor: subtotal + vat, warnings, billable, subsidies }
 }

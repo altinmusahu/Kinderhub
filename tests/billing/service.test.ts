@@ -37,7 +37,7 @@ const inv = (p: Partial<Invoice>): Invoice => ({
 })
 const line = (billingId: string, amount = 200_000): InvoiceLine => ({
   id: `l${lines.length + 1}`, tenant_id: T, billing_id: billingId, kid_id: null, booking_id: null, description: "Care", quantity: 1,
-  unit_price_minor: amount, amount_minor: amount, line_type: "tuition", position: 0, created_at: "x",
+  unit_price_minor: amount, amount_minor: amount, line_type: "tuition", position: 0, kid_subsidy_id: null, source_billing_id: null, created_at: "x",
 } as InvoiceLine)
 
 beforeEach(() => {
@@ -86,6 +86,8 @@ beforeEach(() => {
     invoices[i] = { ...invoices[i], status: "issued", invoice_seq: seq, invoice_seq_scope: scope, invoice_number: number, issued_at: issuedAt }
     return { code: "ISSUED", seq, number }
   })
+  vi.spyOn(BillingRepository, "linesBySource").mockImplementation(async (_t, ids) => lines.filter((l) => l.source_billing_id && ids.includes(l.source_billing_id)))
+  vi.spyOn(BillingRepository, "deleteLines").mockImplementation(async (_t, ids) => { lines = lines.filter((l) => !ids.includes(l.id)) })
   vi.spyOn(BillingRepository, "storePdf").mockResolvedValue("doc1")
   vi.spyOn(BillingRepository, "documentPath").mockResolvedValue(null)
   vi.spyOn(BillingRepository, "payments").mockImplementation(async (_t, f = {}) =>

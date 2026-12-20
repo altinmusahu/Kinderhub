@@ -1,7 +1,7 @@
 import { addDays, localToday } from "@/lib/zurich-time"
 import { DEFAULT_DAY_UNITS, type DayUnits } from "@/lib/bookings"
 import { parseSwissAddress, splitStreet, type StructuredAddress } from "@/lib/billing/address"
-import { lineAmount, percentOf, roundQuantity, sumMinor } from "@/lib/billing/money"
+import { formatMinor, lineAmount, percentOf, roundQuantity, sumMinor } from "@/lib/billing/money"
 import { numberingParts } from "@/lib/billing/numbering"
 import { renderInvoicePdf, type InvoicePdfInput } from "@/lib/billing/pdf"
 import { isValidQrReference, qrReference, scorReference } from "@/lib/billing/reference"
@@ -9,6 +9,7 @@ import type { DraftLine } from "@/lib/billing/run"
 import type { BillingRules, BillingSettings, CreditorAddress, DunningSettings } from "@/lib/billing/settings"
 import { derivedStatus, openMinor } from "@/lib/billing/status"
 import { TenantSettingsService } from "../tenant_settings/tenant_settings.service"
+import { SubsidiesRepository } from "../subsidies/subsidies.repository"
 import { BillingRepository } from "./billing.repository"
 import type { FamilyBilling, Invoice, InvoiceDetail, InvoiceLine, InvoiceListItem, Payment, PaymentView, Tariff } from "./billing.types"
 import { createInvoiceSchema, tariffSchema, updateDraftSchema, type TariffInput } from "./billing.validation"
@@ -83,11 +84,15 @@ function toDraftLines(lines: z.infer<typeof createInvoiceSchema>["lines"]): Draf
 const codeOf = (ctx: { currencies: { id: string; currency: string }[] }, id: string | null) => ctx.currencies.find((c) => c.id === id)?.currency ?? "CHF"
 
 export async function listItems(tenantId: string, invoices: Invoice[], ctx: { currencies: { id: string; currency: string }[] }, today: string): Promise<InvoiceListItem[]> {
-  const families = await BillingRepository.families(tenantId, [...new Set(invoices.map((i) => i.family_id).filter((x): x is string => !!x))])
+  const [families, programs] = await Promise.all([
+    BillingRepository.families(tenantId, [...new Set(invoices.map((i) => i.family_id).filter((x): x is string => !!x))]),
+    SubsidiesRepository.programs(tenantId, [...new Set(invoices.filter((i) => i.payer_type === "subsidy_program" && i.payer_id).map((i) => i.payer_id as string))]),
+  ])
   const names = new Map(families.map((f) => [f.id, f.name]))
+  const programNames = new Map(programs.map((p) => [p.id, p.name]))
   return invoices.map((i) => ({
     ...i,
-    family_name: i.family_id ? names.get(i.family_id) ?? null : i.payer_type === "subsidy_program" ? "Subsidy programme" : null,
+    family_name: i.family_id ? names.get(i.family_id) ?? null : i.payer_type === "subsidy_program" ? (i.payer_id && programNames.get(i.payer_id)) || "Subsidy programme" : null,
     currency: codeOf(ctx, i.currency_id),
     open_minor: i.status === "void" || i.status === "draft" ? 0 : openMinor(i),
     display_status: derivedStatus(i, today),
@@ -124,7 +129,12 @@ async function invoiceOr404(tenantId: string, id: string): Promise<Invoice> {
 }
 
 async function debtorFor(tenantId: string, inv: Invoice): Promise<{ name: string; address: StructuredAddress | null }> {
-  if (!inv.family_id) return { name: "Subsidy programme", address: null }
+  if (!inv.family_id) {
+    const program = inv.payer_type === "subsidy_program" && inv.payer_id ? await SubsidiesRepository.program(tenantId, inv.payer_id) : null
+    const name = (program?.payer_name || program?.name || "Subsidy programme").slice(0, 70)
+    const parsed = parseSwissAddress(program?.payer_address)
+    return { name, address: parsed ? { name, ...parsed } : null }
+  }
   const [families, parents] = await Promise.all([BillingRepository.families(tenantId, [inv.family_id]), BillingRepository.parents(tenantId, [inv.family_id])])
   const first = parents[0]
   const name = first ? `${first.firstname} ${first.lastname}`.trim() : families[0]?.name ?? "Family"
@@ -179,6 +189,50 @@ async function ensurePdf(tenantId: string, inv: Invoice, ctx: BillingContext): P
   return path
 }
 
+/**
+ * A family invoice is voided or its draft deleted: the programme lines mirroring its subsidy
+ * deductions come off the programmes' DRAFT invoices (a draft left empty is deleted). Lines on an
+ * issued programme invoice stay; a new run doesn't charge the same decision and month twice.
+ */
+async function detachFromPrograms(tenantId: string, familyInvoiceId: string): Promise<string[]> {
+  const lines = await BillingRepository.linesBySource(tenantId, [familyInvoiceId])
+  if (!lines.length) return []
+  const vat = (await billingContext(tenantId)).settings.vat
+  const warnings: string[] = []
+  for (const programInvoiceId of new Set(lines.map((l) => l.billing_id))) {
+    const own = lines.filter((l) => l.billing_id === programInvoiceId)
+    const p = await BillingRepository.invoice(tenantId, programInvoiceId)
+    if (!p || p.status === "void") continue
+    if (p.status === "draft") {
+      await BillingRepository.deleteLines(tenantId, own.map((l) => l.id))
+      const rest = await BillingRepository.lines(tenantId, [programInvoiceId])
+      if (!rest.length) await BillingRepository.deleteDraft(tenantId, programInvoiceId)
+      else {
+        const t = totalsFor(rest, vat)
+        await BillingRepository.updateInvoice(tenantId, programInvoiceId, { subtotal_minor: t.subtotal_minor, total_minor: t.total_minor }, { status: ["draft"] })
+      }
+    } else {
+      warnings.push(`Programme invoice ${p.invoice_number} (issued) still charges ${formatMinor(sumMinor(own.map((l) => l.amount_minor)))} for this invoice's subsidies; a new run won't charge them again`)
+    }
+  }
+  return warnings
+}
+
+/** Linked subsidy lines of a draft must come back unchanged from an edit; their links are kept. */
+function keepSubsidyLinks(existing: InvoiceLine[], next: DraftLine[]): DraftLine[] {
+  const linked = existing.filter((l) => l.kid_subsidy_id)
+  if (!linked.length) return next
+  const out = next.map((l) => ({ ...l }))
+  const used = new Set<number>()
+  for (const l of linked) {
+    const i = out.findIndex((n, j) => !used.has(j) && n.line_type === "subsidy" && n.amount_minor === l.amount_minor && n.description === l.description)
+    if (i < 0) throw new BillingConflictError("Subsidy lines come from the monthly run and can't be changed here: void the invoice and run the month again, or change the subsidy")
+    used.add(i)
+    out[i] = { ...out[i], kid_id: l.kid_id, booking_id: l.booking_id, kid_subsidy_id: l.kid_subsidy_id, source_billing_id: l.source_billing_id }
+  }
+  return out
+}
+
 export const BillingService = {
   context: billingContext,
 
@@ -205,11 +259,12 @@ export const BillingService = {
     const ctx = await billingContext(v.tenantId)
     if (!ctx.currency) throw new BillingSetupError("No invoice currency: add a CHF currency")
     if (input.family_id && !(await BillingRepository.families(v.tenantId, [input.family_id])).length) throw new BillingNotFoundError("Family not found")
+    if (input.payer_id && !(await SubsidiesRepository.program(v.tenantId, input.payer_id))) throw new BillingNotFoundError("Programme not found")
     const lines = toDraftLines(input.lines)
     const t = totalsFor(lines, ctx.settings.vat)
     if (t.total_minor < 0) throw new BillingInvalidError("The total can't be negative")
     return BillingRepository.insertDraft({
-      tenant_id: v.tenantId, family_id: input.family_id, payer_type: input.payer_type, payer_id: null, currency_id: ctx.currency.id,
+      tenant_id: v.tenantId, family_id: input.family_id, payer_type: input.payer_type, payer_id: input.payer_type === "subsidy_program" ? input.payer_id : null, currency_id: ctx.currency.id,
       period_start: input.period_start, period_end: input.period_end, due_date: input.due_date,
       subtotal_minor: t.subtotal_minor, total_minor: t.total_minor,
     }, lines)
@@ -225,7 +280,7 @@ export const BillingService = {
     if (patch.period_end !== undefined) update.period_end = patch.period_end ?? null
     if (patch.due_date !== undefined) update.due_date = patch.due_date ?? null
     if (patch.lines) {
-      const lines = toDraftLines(patch.lines)
+      const lines = keepSubsidyLinks(await BillingRepository.lines(v.tenantId, [id]), toDraftLines(patch.lines))
       const t = totalsFor(lines, ctx.settings.vat)
       if (t.total_minor < 0) throw new BillingInvalidError("The total can't be negative")
       await BillingRepository.replaceLines(v.tenantId, id, lines)
@@ -237,12 +292,13 @@ export const BillingService = {
     return saved
   },
 
-  async deleteDraft(v: Viewer, id: string): Promise<Invoice> {
+  async deleteDraft(v: Viewer, id: string): Promise<Invoice & { warnings: string[] }> {
     const inv = await invoiceOr404(v.tenantId, id)
-    if (inv.status !== "draft" || !(await BillingRepository.deleteDraft(v.tenantId, id))) {
-      throw new BillingConflictError("Only drafts can be deleted; issued invoices keep their number and are voided instead")
-    }
-    return inv
+    if (inv.status !== "draft") throw new BillingConflictError("Only drafts can be deleted; issued invoices keep their number and are voided instead")
+    // Before the delete: afterwards the programme lines' link is gone (on delete set null).
+    const warnings = inv.payer_type === "family" ? await detachFromPrograms(v.tenantId, id) : []
+    if (!(await BillingRepository.deleteDraft(v.tenantId, id))) throw new BillingConflictError("The invoice was issued meanwhile")
+    return { ...inv, warnings }
   },
 
   /**
@@ -254,7 +310,9 @@ export const BillingService = {
     const inv = await invoiceOr404(v.tenantId, id)
     if (inv.status !== "draft") throw new BillingConflictError("This invoice is already issued")
     const lines = await BillingRepository.lines(v.tenantId, [id])
-    if (!lines.length || inv.total_minor <= 0) throw new BillingInvalidError("An invoice needs lines and a total above 0")
+    // A total of 0 is allowed when a subsidy covers everything: issued as a statement, nothing to pay.
+    const coveredBySubsidy = inv.total_minor === 0 && lines.some((l) => l.line_type === "subsidy")
+    if (!lines.length || inv.total_minor < 0 || (inv.total_minor === 0 && !coveredBySubsidy)) throw new BillingInvalidError("An invoice needs lines and a total above 0")
     const ctx = await billingContext(v.tenantId)
     if (!ctx.settings.qr_iban && !ctx.settings.iban) throw new BillingSetupError("Enter an IBAN or QR-IBAN in billing settings")
     if (!ctx.creditor) throw new BillingSetupError("Enter the creditor name and address in billing settings (or complete Legal & registration)")
@@ -275,18 +333,25 @@ export const BillingService = {
     } catch (e) {
       console.error(`[billing] PDF for ${issued.invoice_number}`, e)
     }
+    if (coveredBySubsidy) await applyPayments(v.tenantId, id, today) // nothing to pay → paid
     return (await BillingRepository.invoice(v.tenantId, id))!
   },
 
   /** Voids an issued invoice (keeps its number). Not when payments are booked on it. */
-  async void(v: Viewer, id: string): Promise<Invoice> {
+  async void(v: Viewer, id: string): Promise<Invoice & { warnings: string[] }> {
     const inv = await invoiceOr404(v.tenantId, id)
     if (inv.status === "draft") throw new BillingConflictError("Delete a draft instead of voiding it")
     if (inv.status === "void") throw new BillingConflictError("Already void")
     if (inv.paid_minor > 0) throw new BillingConflictError("Payments are booked on this invoice: move them first")
-    const saved = await BillingRepository.updateInvoice(v.tenantId, id, { status: "void" }, { status: ["issued", "overdue", "partially_paid"] })
+    // "paid" with nothing paid = a statement fully covered by a subsidy.
+    const saved = await BillingRepository.updateInvoice(v.tenantId, id, { status: "void" }, { status: ["issued", "overdue", "partially_paid", "paid"] })
     if (!saved) throw new BillingConflictError("The invoice changed meanwhile")
-    return saved
+    let warnings: string[] = []
+    if (inv.payer_type === "family") warnings = await detachFromPrograms(v.tenantId, id)
+    else if ((await BillingRepository.lines(v.tenantId, [id])).some((l) => l.source_billing_id)) {
+      warnings = ["The families' invoices still deduct these subsidies: create a corrected invoice to the programme"]
+    }
+    return { ...saved, warnings }
   },
 
   /** Signed URL of the stored PDF; `reminder` renders a fresh reminder PDF (open amount) instead. */

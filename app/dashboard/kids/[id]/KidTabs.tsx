@@ -12,8 +12,9 @@ import { AttendanceHistoryTab } from "./components/AttendanceHistoryTab"
 import { ActivityList } from "./components/ActivityList"
 import { KidIncidentsTab } from "./components/IncidentsTab"
 import { BookingsTab, type BookingClassOption } from "./components/BookingsTab"
+import { SubsidiesTab } from "./components/SubsidiesTab"
 
-const TABS = ["Overview", "Bookings", "Health", "Pickup & contacts", "Attendance", "Incidents", "Documents", "Activity"] as const
+const TABS = ["Overview", "Bookings", "Subsidies", "Health", "Pickup & contacts", "Attendance", "Incidents", "Documents", "Activity"] as const
 type Tab = typeof TABS[number]
 
 type Person = { id: string; name: string }
@@ -24,12 +25,12 @@ export default function KidTabs(props: {
   guardians: (Person & { phone_number: string | null })[]
   staff: Person[]
   viewerId: string
-  access: { health: boolean; attendance: boolean; incidents: boolean; documents: boolean; documentsEdit: boolean; careEdit: boolean; bookingsEdit: boolean }
+  access: { health: boolean; attendance: boolean; incidents: boolean; documents: boolean; documentsEdit: boolean; careEdit: boolean; bookingsEdit: boolean; subsidies?: boolean; subsidiesEdit?: boolean }
   bookingClasses: BookingClassOption[]
 }) {
   const { kid, access } = props
   const visible = TABS.filter((t) =>
-    (t !== "Health" || access.health) && (t !== "Attendance" || access.attendance) && (t !== "Incidents" || access.incidents) && (t !== "Documents" || access.documents))
+    (t !== "Health" || access.health) && (t !== "Subsidies" || !!access.subsidies) && (t !== "Attendance" || access.attendance) && (t !== "Incidents" || access.incidents) && (t !== "Documents" || access.documents))
   const searchParams = useSearchParams()
   const requested = matchTab(TABS, searchParams.get("tab")) ?? "Overview"
   const [tab, setTab] = useState<Tab>(visible.includes(requested) ? requested : "Overview")
@@ -52,6 +53,7 @@ export default function KidTabs(props: {
       <div style={{ padding: "20px 28px" }}>
         {tab === "Overview" && <OverviewTab kid={kid} diet={props.diet} canEditCare={access.careEdit} guardians={props.guardians} />}
         {tab === "Bookings" && <BookingsTab kidId={kid.id} canEdit={access.bookingsEdit} classes={props.bookingClasses} />}
+        {tab === "Subsidies" && access.subsidies && <SubsidiesTab kidId={kid.id} canEdit={!!access.subsidiesEdit} />}
         {tab === "Health" && access.health && <HealthTab kidId={kid.id} kidName={kid.name} guardians={props.guardians} staff={props.staff} viewerId={props.viewerId} />}
         {tab === "Pickup & contacts" && <PickupTab kidId={kid.id} kidName={kid.name} />}
         {tab === "Attendance" && access.attendance && <AttendanceHistoryTab kidId={kid.id} />}

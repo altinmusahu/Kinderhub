@@ -15,10 +15,11 @@ import { BillingSettingsModal } from "./BillingSettingsModal"
 import { InvoiceDetailModal } from "./InvoiceDetailModal"
 import { InvoiceFormModal } from "./InvoiceFormModal"
 import { RunModal } from "./RunModal"
+import { SubsidiesPanel } from "./SubsidiesPanel"
 import { TariffModal } from "./TariffModal"
 import { ErrorBanner, Notice, StatusPill, api, errText, money, mono } from "./billing-ui"
 
-const TABS = ["Invoices", "Bank payments", "Tariffs"] as const
+const TABS = ["Invoices", "Bank payments", "Tariffs", "Subsidies"] as const
 type Tab = typeof TABS[number]
 const FILTERS: ("all" | InvoiceStatus)[] = ["all", "draft", "issued", "overdue", "partially_paid", "paid", "void"]
 
@@ -42,6 +43,7 @@ export function BillingWorkspace({ canEdit, canManage }: { canEdit: boolean; can
   const [matching, setMatching] = useState<string | null>(null)
 
   useEffect(() => {
+    if (tab === "Subsidies") return
     let alive = true
     const url = tab === "Invoices" ? "/api/billing/invoices" : tab === "Bank payments" ? "/api/billing/payments?queue=1" : "/api/billing/tariffs"
     api<unknown>(url)
@@ -175,6 +177,8 @@ export function BillingWorkspace({ canEdit, canManage }: { canEdit: boolean; can
           </div>
         </div>
       )}
+
+      {tab === "Subsidies" && <SubsidiesPanel canManage={canManage} version={version} />}
 
       <InvoiceDetailModal id={detail} onClose={() => setDetail(null)} onChanged={refresh} canEdit={canEdit} canManage={canManage}
         onEditDraft={(inv) => { setDetail(null); setForm({ draft: inv }) }} />

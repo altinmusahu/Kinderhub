@@ -34,10 +34,10 @@ export type InvoicePdfInput = {
 }
 
 const L: Record<InvoiceLanguage, Record<string, string>> = {
-  de: { invoice: "Rechnung", reminder: "Mahnung", number: "Rechnungsnummer", date: "Datum", period: "Zeitraum", due: "Zahlbar bis", desc: "Beschreibung", qty: "Menge", unit: "Preis", amount: "Betrag", subtotal: "Zwischentotal", vat: "MWST", total: "Total", paid: "Bereits bezahlt", open: "Offener Betrag", vatno: "MWST-Nr." },
-  fr: { invoice: "Facture", reminder: "Rappel", number: "Numéro de facture", date: "Date", period: "Période", due: "Payable jusqu’au", desc: "Description", qty: "Quantité", unit: "Prix", amount: "Montant", subtotal: "Sous-total", vat: "TVA", total: "Total", paid: "Déjà payé", open: "Montant ouvert", vatno: "N° TVA" },
-  it: { invoice: "Fattura", reminder: "Sollecito", number: "Numero fattura", date: "Data", period: "Periodo", due: "Pagabile entro", desc: "Descrizione", qty: "Quantità", unit: "Prezzo", amount: "Importo", subtotal: "Subtotale", vat: "IVA", total: "Totale", paid: "Già pagato", open: "Importo aperto", vatno: "N. IVA" },
-  en: { invoice: "Invoice", reminder: "Reminder", number: "Invoice number", date: "Date", period: "Period", due: "Payable by", desc: "Description", qty: "Qty", unit: "Price", amount: "Amount", subtotal: "Subtotal", vat: "VAT", total: "Total", paid: "Already paid", open: "Open amount", vatno: "VAT no." },
+  de: { invoice: "Rechnung", reminder: "Mahnung", number: "Rechnungsnummer", date: "Datum", period: "Zeitraum", due: "Zahlbar bis", desc: "Beschreibung", qty: "Menge", unit: "Preis", amount: "Betrag", subtotal: "Zwischentotal", vat: "MWST", total: "Total", paid: "Bereits bezahlt", open: "Offener Betrag", vatno: "MWST-Nr.", nothing: "Nichts zu bezahlen: Der Betrag ist vollständig durch die Subvention gedeckt." },
+  fr: { invoice: "Facture", reminder: "Rappel", number: "Numéro de facture", date: "Date", period: "Période", due: "Payable jusqu’au", desc: "Description", qty: "Quantité", unit: "Prix", amount: "Montant", subtotal: "Sous-total", vat: "TVA", total: "Total", paid: "Déjà payé", open: "Montant ouvert", vatno: "N° TVA", nothing: "Rien à payer : le montant est entièrement couvert par la subvention." },
+  it: { invoice: "Fattura", reminder: "Sollecito", number: "Numero fattura", date: "Data", period: "Periodo", due: "Pagabile entro", desc: "Descrizione", qty: "Quantità", unit: "Prezzo", amount: "Importo", subtotal: "Subtotale", vat: "IVA", total: "Totale", paid: "Già pagato", open: "Importo aperto", vatno: "N. IVA", nothing: "Nulla da pagare: l’importo è interamente coperto dal sussidio." },
+  en: { invoice: "Invoice", reminder: "Reminder", number: "Invoice number", date: "Date", period: "Period", due: "Payable by", desc: "Description", qty: "Qty", unit: "Price", amount: "Amount", subtotal: "Subtotal", vat: "VAT", total: "Total", paid: "Already paid", open: "Open amount", vatno: "VAT no.", nothing: "Nothing to pay: the amount is fully covered by the subsidy." },
 }
 
 const ddmmyyyy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
@@ -70,7 +70,8 @@ export function qrBillData(input: InvoicePdfInput): QRData {
 
 export function renderInvoicePdf(input: InvoicePdfInput): Promise<Buffer> {
   const t = L[input.language]
-  const qrData = qrBillData(input)
+  // Validated before anything is drawn (throws on a bad account / reference).
+  const qrData = (input.reminder ? input.reminder.open_minor : input.total_minor) > 0 ? qrBillData(input) : null
   const pdf = new PDFDocument({ size: "A4", margin: 50, info: { Title: `${t.invoice} ${input.invoice_number}` } })
   const chunks: Buffer[] = []
   const done = new Promise<Buffer>((resolve, reject) => {
@@ -132,10 +133,16 @@ export function renderInvoicePdf(input: InvoicePdfInput): Promise<Buffer> {
     sum(`${t.open} ${input.currency}`, input.reminder.open_minor, true)
   }
 
-  // Payment part: at the bottom of this page if it fits, else on a new page.
-  const qrBill = new SwissQRBill(qrData, { language: input.language.toUpperCase() as "DE" | "FR" | "IT" | "EN" })
-  if (!SwissQRBill.isSpaceSufficient(pdf)) pdf.addPage()
-  qrBill.attachTo(pdf)
+  // Payment part: at the bottom of this page if it fits, else on a new page. An invoice with
+  // nothing to pay (fully covered by a subsidy) has no payment part.
+  const due = input.reminder ? input.reminder.open_minor : input.total_minor
+  if (due > 0) {
+    const qrBill = new SwissQRBill(qrData!, { language: input.language.toUpperCase() as "DE" | "FR" | "IT" | "EN" })
+    if (!SwissQRBill.isSpaceSufficient(pdf)) pdf.addPage()
+    qrBill.attachTo(pdf)
+  } else {
+    pdf.font("Helvetica").fontSize(9).text(t.nothing, 50, y + 16, { width: 495 })
+  }
   pdf.end()
   return done
 }

@@ -22,6 +22,7 @@ export function RunModal({ open, onClose, onChanged }: { open: boolean; onClose:
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [created, setCreated] = useState<string[]>([])
   const [skipped, setSkipped] = useState<{ family_id: string; reason: string }[]>([])
+  const [programInvoices, setProgramInvoices] = useState(0)
   const [progress, setProgress] = useState<{ done: number; failed: { id: string; error: string }[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -44,8 +45,8 @@ export function RunModal({ open, onClose, onChanged }: { open: boolean; onClose:
   async function confirmRun() {
     setBusy(true); setError(null)
     try {
-      const out = await api<{ created: string[]; skipped: { family_id: string; reason: string }[] }>("/api/billing/run/confirm", "POST", { month, family_ids: [...selected] })
-      setCreated(out.created); setSkipped(out.skipped); setStep("issue")
+      const out = await api<{ created: string[]; skipped: { family_id: string; reason: string }[]; program_invoices: string[] }>("/api/billing/run/confirm", "POST", { month, family_ids: [...selected] })
+      setCreated(out.created); setSkipped(out.skipped); setProgramInvoices(out.program_invoices.length); setStep("issue")
       onChanged()
     } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
@@ -92,6 +93,11 @@ export function RunModal({ open, onClose, onChanged }: { open: boolean; onClose:
               <span>Selected total <b style={mono}>{money(selectedTotal, preview.currency)}</b></span>
               {preview.totals.warnings > 0 && <span style={{ color: "#B07A1A" }}><AlertTriangle size={12} /> {preview.totals.warnings} warnings</span>}
             </div>
+            {preview.programs.length > 0 && (
+              <div style={{ fontSize: 12.5, color: "var(--kh-ink-600)" }}>
+                Subsidy programmes: {preview.programs.map((p) => `${p.program_name} ${money(p.total_minor, preview.currency)} (${p.children} ${p.children === 1 ? "child" : "children"})`).join(" · ")}
+              </div>
+            )}
             <div className="kh-table-scroll" style={{ maxHeight: "52vh", overflowY: "auto" }}>
               <table className="kh-table" style={{ width: "100%" }}>
                 <thead><tr><th /><th>Family</th><th>Lines</th><th style={{ textAlign: "right" }}>Total</th></tr></thead>
@@ -114,6 +120,11 @@ export function RunModal({ open, onClose, onChanged }: { open: boolean; onClose:
                             </div>
                           ))}
                           {f.vat_minor !== 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>VAT</span><span style={mono}>{money(f.vat_minor, preview.currency)}</span></div>}
+                          {f.subsidies.map((k) => (
+                            <div key={k.kid_id} style={{ marginTop: 4, fontSize: 11.5, color: "var(--kh-ink-500)" }}>
+                              {k.kid_name}: care {money(k.care_total_minor, preview.currency)} = parents {money(k.parent_share_minor, preview.currency)} + subsidy {money(k.care_total_minor - k.parent_share_minor, preview.currency)}
+                            </div>
+                          ))}
                         </td>
                         <td style={{ ...mono, textAlign: "right", fontWeight: 600 }}>{money(f.total_minor, preview.currency)}</td>
                       </tr>
@@ -129,6 +140,9 @@ export function RunModal({ open, onClose, onChanged }: { open: boolean; onClose:
         {step === "issue" && (
           <>
             <div style={{ fontSize: 13 }}>{created.length} drafts created. Issuing gives each its number and QR-bill PDF; drafts can still be edited or deleted before that.</div>
+            {programInvoices > 0 && (
+              <Notice>{programInvoices} subsidy programme {programInvoices === 1 ? "invoice is" : "invoices are"} ready as drafts. Issue {programInvoices === 1 ? "it" : "them"} from the invoice list once every family of the month is invoiced.</Notice>
+            )}
             {skipped.length > 0 && (
               <Notice>
                 {skipped.length} skipped:{" "}

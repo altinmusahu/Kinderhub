@@ -1017,3 +1017,51 @@ Preview (writes nothing) → confirm (drafts for the chosen families, recomputed
 - **Daily job** `/api/cron/billing` (`vercel.json`, 06:30 UTC, `CRON_SECRET`): marks past-due invoices overdue; with dunning on, sends the next level (one level at a time, with the days between levels since the last reminder), claimed by a conditional update on `reminder_level` (idempotent), adds the fee as a `fee` line, emails the family's active parents, and sends the billing roles a digest notification (`billing_reminders`, deduped per day).
 - **Accounting export** `GET /api/billing/export?from&to`: CSV journal (UTF-8 BOM, `;`): invoices issued in the period (receivables / revenue, fees, VAT), voids reversed on the void date, payments (bank / receivables). Unmatched bank payments are left out until matched.
 
+
+## Subsidies (20 Dec 2026, `20261220180000`–`180100`)
+
+Childcare subsidies (Betreuungsgutscheine such as kiBon, municipal / cantonal subsidies). Permission: the existing `billing` resource (view: lists, child's Subsidies tab; edit: a child's decisions and letters; full: programmes). Not D6; activities name the child, never amounts.
+
+### Table `subsidy_programs` (`20261220180000`)
+
+`id, tenant_id (FK tenants), name (unique per tenant, case-insensitive), municipality, canton (2-letter code, Zod), payer_name, payer_address ("Street no, NPA City"; structured on the QR-bill when it parses), notes (no AHV numbers), created_at, updated_at`. Deleting is refused while children's subsidies (FK restrict) or invoices use the programme.
+
+### Table `kid_subsidies` (`20261220180000`)
+
+| Name | Type | Constraints |
+|------|------|-------------|
+| `id`, `tenant_id` | `uuid` | Primary; NOT NULL FK tenants |
+| `kid_id` | `uuid` | NOT NULL, FK kids on delete cascade |
+| `program_id` | `uuid` | NOT NULL, FK subsidy_programs on delete restrict |
+| `booking_id` | `uuid` | Nullable, FK kid_bookings on delete set null. Null = all of the child's bookings |
+| `valid_from` / `valid_until` | `date` | until nullable, ≥ from |
+| `amount_type` | `text` | `fixed_month, per_day, percentage` (Zod) |
+| `amount_minor` + `currency_id` | `integer` + `uuid` | fixed_month (per full month) / per_day (per booked day unit); null for percentage (DB check) |
+| `percent` | `numeric(6,3)` | percentage only: share of the care fee, 0–100 |
+| `reference_number` | `text` | The decision's number; Zod refuses AHV numbers (D7) |
+| `confirmed_care_percentage` | `numeric(5,1)` | Nullable; warned when a booking's `care_percentage` differs |
+| `status` | `text` | `pending, approved, ended` (Zod), default pending. Only **approved** is deducted |
+| `created_at` / `updated_at` | `timestamptz` | |
+
+The brief's single `amount numeric` is split (`amount_minor` + `currency_id` / `percent`) so money stays integer minor units (CLAUDE.md) and no column mixes francs and percentages. Two approved decisions of the same programme can't overlap for the same booking. A decision already on an invoice can't be deleted (set it to ended). **Decision letters**: `documents` with `entity_type = 'kid_subsidy'`, `entity_id` = the decision, no subject (hidden from document lists, follow billing access; PDF / photo ≤ 20 MB).
+
+### `billing_lines` links (`20261220180100`)
+
+`kid_subsidy_id` (FK kid_subsidies, set null) on both sides of a subsidy; `source_billing_id` (FK billing, set null) on a programme invoice line = the family invoice carrying the matching deduction. Unique index `billing_program_draft_period_idx`: at most one **draft** programme invoice per programme and month.
+
+### In the monthly run (`lib/billing/subsidy.ts`)
+
+For each child with an approved decision overlapping the month: a **negative** `subsidy` line on the parents' invoice (quantity 1, unit = amount), and the same amount, positive, as a line on the programme's draft invoice for the month (`billing.payer_type = 'subsidy_program'`, `payer_id` = programme, `family_id` null), created at confirm and filled by later batches. Per child: **care total = parent share + subsidies, exactly** (one integer used on both invoices).
+
+**Rounding rule**: each subsidy (child × decision × month) is computed exactly with integer arithmetic and rounded **once, half away from zero, to 1 Rappen** (no 5-Rappen rounding); the parent share is the difference, so it needs no rounding of its own.
+- `fixed_month`: amount × Σ per booking (booked day units in the decision's period ÷ booked day units of a full month), at most 1.
+- `per_day`: amount × booked day units in the decision's period (half day 0.5 by default, `booking.day_units`).
+- `percentage`: percent × the care fee of the booked day units in the decision's period.
+- **Cap**: a child's subsidies never exceed the child's care total on the invoice (care lines minus the child's discounts; meals are not subsidised), so the parent share is ≥ 0. Applied in order of `valid_from`.
+- VAT (off by default) is added per invoice on its own subtotal.
+
+A fully subsidised family invoice (total 0) is still created and issued as a statement: no QR payment part, status paid. Pending decisions overlapping the month and care-% mismatches are run warnings. Voiding / deleting a family invoice removes its mirror lines from a **draft** programme invoice (an emptied draft is deleted); on an issued programme invoice they stay (warning) and a re-run doesn't charge the same decision and month again. Subsidy lines from the run can't be edited away on a draft.
+
+### Place confirmation (`lib/billing/place-confirmation.ts`)
+
+Child profile → Subsidies: per planned / active booking the values a voucher portal (e.g. kiBon) asks for, plus a text block to copy: start / end, days and day units per week, care %, monthly fee (contract fee; percentage tariff = price × care %; day / half-day tariff = average month: units per week × 52 / 12 × price, rounded once to 1 Rappen), meals per week and price (≈ per month = weekly × 52 / 12), the child's subsidies and care-% warnings.

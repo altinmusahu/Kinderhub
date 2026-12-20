@@ -7,7 +7,7 @@ import type { Invoice, InvoiceLine, Payment, Tariff } from "./billing.types"
 
 const INVOICE_COLUMNS =
   "id, tenant_id, invoice_number, family_id, amount, due_date, status, currency_id, period_start, period_end, issued_at, subtotal_minor, total_minor, paid_minor, qr_reference, pdf_document_id, reminder_level, last_reminder_at, payer_type, payer_id, updated_at, invoice_seq, invoice_seq_scope"
-const LINE_COLUMNS = "id, tenant_id, billing_id, kid_id, booking_id, description, quantity, unit_price_minor, amount_minor, line_type, position, created_at"
+const LINE_COLUMNS = "id, tenant_id, billing_id, kid_id, booking_id, description, quantity, unit_price_minor, amount_minor, line_type, position, kid_subsidy_id, source_billing_id, created_at"
 const PAYMENT_COLUMNS = "id, tenant_id, billing_id, family_id, amount_minor, currency_id, paid_at, method, bank_reference, source, import_key, payer_name, created_by, created_at"
 const TARIFF_COLUMNS = "id, tenant_id, name, unit, price_minor, currency_id, valid_from, valid_until, location_id, age_band, income_bands, created_at, updated_at"
 const BUCKET = "documents"
@@ -98,7 +98,7 @@ export const BillingRepository = {
       .insert([{ ...row, status: "draft", paid_minor: 0, reminder_level: 0, invoice_number: null, ...legacyAmount(row.total_minor) }])
       .select(INVOICE_COLUMNS).single()
     if (error) {
-      if (error.code === "23505") throw new DuplicatePeriodError("This family already has an invoice for this period")
+      if (error.code === "23505") throw new DuplicatePeriodError(row.payer_type === "subsidy_program" ? "This programme already has a draft invoice for this period" : "This family already has an invoice for this period")
       throw new Error(error.message)
     }
     try {
@@ -153,6 +153,7 @@ export const BillingRepository = {
     const { error } = await supabaseAdmin.from("billing_lines").insert(lines.map((l, i) => ({
       tenant_id: tenantId, billing_id: billingId, kid_id: l.kid_id, booking_id: l.booking_id, description: l.description,
       quantity: l.quantity, unit_price_minor: l.unit_price_minor, amount_minor: l.amount_minor, line_type: l.line_type, position: i,
+      kid_subsidy_id: l.kid_subsidy_id ?? null, source_billing_id: l.source_billing_id ?? null,
     })))
     if (error) throw new Error(error.message)
   },
@@ -161,8 +162,42 @@ export const BillingRepository = {
     const { error } = await supabaseAdmin.from("billing_lines").insert([{
       tenant_id: tenantId, billing_id: billingId, kid_id: l.kid_id, booking_id: l.booking_id, description: l.description,
       quantity: l.quantity, unit_price_minor: l.unit_price_minor, amount_minor: l.amount_minor, line_type: l.line_type, position,
+      kid_subsidy_id: l.kid_subsidy_id ?? null, source_billing_id: l.source_billing_id ?? null,
     }])
     if (error) throw new Error(error.message)
+  },
+
+  // ── Subsidy links ─────────────────────────────────────────────────────────────────────────
+  /** The programme's draft invoice for a month (at most one: billing_program_draft_period_idx). */
+  async programDraft(tenantId: string, programId: string, periodStart: string): Promise<Invoice | null> {
+    const { data, error } = await supabaseAdmin.from("billing").select(INVOICE_COLUMNS)
+      .eq("tenant_id", tenantId).eq("payer_type", "subsidy_program").eq("payer_id", programId).eq("period_start", periodStart).eq("status", "draft")
+      .maybeSingle()
+    if (error) throw new Error(error.message)
+    return data ? toInvoice(data) : null
+  },
+
+  /** Programme invoice lines that mirror these family invoices' deductions. */
+  async linesBySource(tenantId: string, sourceBillingIds: string[]): Promise<InvoiceLine[]> {
+    if (!sourceBillingIds.length) return []
+    const rows = await byChunks<Record<string, unknown>>(sourceBillingIds, (c, from, to) =>
+      supabaseAdmin.from("billing_lines").select(LINE_COLUMNS).eq("tenant_id", tenantId).in("source_billing_id", c).order("id").range(from, to))
+    return rows.map(toLine)
+  },
+
+  /** Lines (any invoice) deducting / charging these subsidy decisions. */
+  async linesBySubsidy(tenantId: string, kidSubsidyIds: string[]): Promise<InvoiceLine[]> {
+    if (!kidSubsidyIds.length) return []
+    const rows = await byChunks<Record<string, unknown>>(kidSubsidyIds, (c, from, to) =>
+      supabaseAdmin.from("billing_lines").select(LINE_COLUMNS).eq("tenant_id", tenantId).in("kid_subsidy_id", c).order("id").range(from, to))
+    return rows.map(toLine)
+  },
+
+  async deleteLines(tenantId: string, ids: string[]): Promise<void> {
+    for (const c of chunks(ids)) {
+      const { error } = await supabaseAdmin.from("billing_lines").delete().eq("tenant_id", tenantId).in("id", c)
+      if (error) throw new Error(error.message)
+    }
   },
 
   // ── Payments ────────────────────────────────────────────────────────────────────────────────

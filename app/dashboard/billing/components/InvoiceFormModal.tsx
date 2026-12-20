@@ -16,6 +16,8 @@ export function InvoiceFormModal({ open, draft, onClose, onSaved }: { open: bool
   const [families, setFamilies] = useState<{ id: string; name: string }[]>([])
   const [payer, setPayer] = useState<"Family" | "Subsidy programme">(draft?.payer_type === "subsidy_program" ? "Subsidy programme" : "Family")
   const [familyId, setFamilyId] = useState(draft?.family_id ?? "")
+  const [programs, setPrograms] = useState<{ id: string; name: string }[]>([])
+  const [programId, setProgramId] = useState(draft?.payer_id ?? "")
   const [periodStart, setPeriodStart] = useState(draft?.period_start ?? "")
   const [periodEnd, setPeriodEnd] = useState(draft?.period_end ?? "")
   const [due, setDue] = useState(draft?.due_date ?? "")
@@ -27,6 +29,7 @@ export function InvoiceFormModal({ open, draft, onClose, onSaved }: { open: bool
     if (!open || draft) return
     let alive = true
     api<{ id: string; name: string }[]>("/api/families").then((f) => { if (alive) setFamilies(f.map((x) => ({ id: x.id, name: x.name }))) }).catch(() => {})
+    api<{ id: string; name: string }[]>("/api/subsidy-programs").then((p) => { if (alive) setPrograms(p.map((x) => ({ id: x.id, name: x.name }))) }).catch(() => {})
     return () => { alive = false }
   }, [open, draft])
 
@@ -36,7 +39,7 @@ export function InvoiceFormModal({ open, draft, onClose, onSaved }: { open: bool
     return { ...l, q, u, amount: Number.isFinite(q) && u !== null ? lineAmount(q, u) : null }
   }), [lines])
   const total = parsed.reduce((s, l) => s + (l.amount ?? 0), 0)
-  const valid = parsed.every((l) => l.description.trim() && l.amount !== null && l.q !== 0) && (draft || payer === "Subsidy programme" || familyId)
+  const valid = parsed.every((l) => l.description.trim() && l.amount !== null && l.q !== 0) && (draft || (payer === "Subsidy programme" ? programId : familyId))
 
   async function save() {
     setBusy(true); setError(null)
@@ -47,7 +50,7 @@ export function InvoiceFormModal({ open, draft, onClose, onSaved }: { open: bool
       }
       const saved = draft
         ? await api<{ id: string }>(`/api/billing/invoices/${draft.id}`, "PATCH", body)
-        : await api<{ id: string }>("/api/billing/invoices", "POST", { ...body, payer_type: payer === "Family" ? "family" : "subsidy_program", family_id: payer === "Family" ? familyId : null })
+        : await api<{ id: string }>("/api/billing/invoices", "POST", { ...body, payer_type: payer === "Family" ? "family" : "subsidy_program", family_id: payer === "Family" ? familyId : null, payer_id: payer === "Family" ? null : programId })
       onSaved(saved.id)
     } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
@@ -62,6 +65,14 @@ export function InvoiceFormModal({ open, draft, onClose, onSaved }: { open: bool
         {!draft && (
           <MGrid>
             <MField label="Payer"><MSegmented options={["Family", "Subsidy programme"]} value={payer} onChange={(v) => setPayer(v as typeof payer)} /></MField>
+            {payer === "Subsidy programme" && (
+              <MField label="Programme" required hint={programs.length ? undefined : "Add programmes in Billing → Subsidies"}>
+                <MSelect value={programId} onChange={(e) => setProgramId(e.target.value)}>
+                  <option value="">Choose…</option>
+                  {programs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </MSelect>
+              </MField>
+            )}
             {payer === "Family" && (
               <MField label="Family" required>
                 <MSelect value={familyId} onChange={(e) => setFamilyId(e.target.value)}>

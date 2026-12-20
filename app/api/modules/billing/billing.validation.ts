@@ -21,6 +21,8 @@ const periodRefine = (v: { period_start?: string | null; period_end?: string | n
 export const createInvoiceSchema = z.object({
   payer_type: z.enum(PAYER_TYPES).default("family"),
   family_id: uuid.nullish().transform((v) => v ?? null),
+  /** subsidy_program: the programme (subsidy_programs.id). */
+  payer_id: uuid.nullish().transform((v) => v ?? null),
   period_start: date.nullish().transform((v) => v ?? null),
   period_end: date.nullish().transform((v) => v ?? null),
   due_date: date.nullish().transform((v) => v ?? null),
@@ -28,6 +30,7 @@ export const createInvoiceSchema = z.object({
 }).strict()
   .refine((v) => v.payer_type !== "family" || v.family_id, { message: "Choose the family", path: ["family_id"] })
   .refine((v) => v.payer_type !== "subsidy_program" || !v.family_id, { message: "A subsidy invoice has no family", path: ["family_id"] })
+  .refine((v) => v.payer_type !== "subsidy_program" || v.payer_id, { message: "Choose the programme", path: ["payer_id"] })
   .refine(periodRefine, { message: "The period ends before it starts", path: ["period_end"] })
 export type CreateInvoiceInput = z.infer<typeof createInvoiceSchema>
 

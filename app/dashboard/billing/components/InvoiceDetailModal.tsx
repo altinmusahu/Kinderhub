@@ -7,7 +7,7 @@ import { formatDate } from "@/components/ui/helper"
 import { localToday } from "@/lib/zurich-time"
 import { LINE_TYPE_LABELS } from "@/lib/billing/run"
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, type InvoiceDetail, type PaymentMethod } from "@/app/api/modules/billing/billing.types"
-import { ErrorBanner, StatusPill, api, errText, money, mono, toDecimal, toMinor } from "./billing-ui"
+import { ErrorBanner, Notice, StatusPill, api, errText, money, mono, toDecimal, toMinor } from "./billing-ui"
 
 type Props = { id: string | null; onClose: () => void; onChanged: () => void; canEdit: boolean; canManage: boolean; onEditDraft?: (inv: InvoiceDetail) => void }
 
@@ -16,6 +16,7 @@ export function InvoiceDetailModal({ id, onClose, onChanged, canEdit, canManage,
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [version, setVersion] = useState(0)
+  const [notice, setNotice] = useState<string | null>(null)
   const [pay, setPay] = useState<{ amount: string; date: string; method: PaymentMethod; ref: string } | null>(null)
 
   useEffect(() => {
@@ -31,10 +32,11 @@ export function InvoiceDetailModal({ id, onClose, onChanged, canEdit, canManage,
   const loaded = inv && inv.id === id ? inv : null
 
   async function act(fn: () => Promise<unknown>, close = false) {
-    setBusy(true); setError(null)
+    setBusy(true); setError(null); setNotice(null)
     try {
-      await fn()
+      const out = (await fn()) as { warnings?: string[] } | null
       onChanged()
+      if (out?.warnings?.length) { setNotice(out.warnings.join(" ")); if (close) alert(out.warnings.join("\n")) }
       if (close) onClose(); else setVersion((v) => v + 1)
     } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
@@ -70,6 +72,7 @@ export function InvoiceDetailModal({ id, onClose, onChanged, canEdit, canManage,
       footer={footer}>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <ErrorBanner error={error} />
+        {notice && <Notice>{notice}</Notice>}
         {!loaded && !error && <div style={{ color: "var(--kh-ink-400)", fontSize: 13 }}>Loading…</div>}
         {loaded && (
           <>

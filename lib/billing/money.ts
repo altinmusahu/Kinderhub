@@ -66,3 +66,19 @@ export function formatMinor(minor: number, currency = "CHF"): string {
 export function sumMinor(values: number[]): number {
   return values.reduce((a, b) => a + b, 0)
 }
+
+/**
+ * num / den rounded half away from zero, computed exactly with integers (no float on the way):
+ * the single rounding step for amounts derived from several factors (subsidies).
+ */
+export function roundRatio(num: bigint, den: bigint): number {
+  if (den === BigInt(0)) throw new Error("Division by zero")
+  if (den < BigInt(0)) { num = -num; den = -den }
+  const neg = num < BigInt(0)
+  const abs = neg ? -num : num
+  let q = abs / den
+  if ((abs % den) * BigInt(2) >= den) q += BigInt(1)
+  const out = Number(q)
+  if (!Number.isSafeInteger(out)) throw new Error("Amount out of range")
+  return neg ? -out : out
+}
