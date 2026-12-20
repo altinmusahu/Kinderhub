@@ -22,13 +22,16 @@ export const SensitiveAccessRepository = {
 }
 
 async function findContaining(tenantId: string, column: "kid_ids" | "user_ids", id: string, limit: number): Promise<SensitiveAccessEntry[]> {
-  const { data, error } = await supabaseAdmin
+  const query = supabaseAdmin
     .from("sensitive_data_access_log")
     .select("id, user_id, resource, action, context, subject_type, created_at, users ( name, lastname )")
     .eq("tenant_id", tenantId)
     .contains(column, [id])
     .order("created_at", { ascending: false })
     .limit(limit)
+  // The staff-check log is visible independently of payroll permission.
+  if (column === "user_ids") query.eq("resource", "staff_checks")
+  const { data, error } = await query
   if (error) throw new Error(error.message)
   return (data ?? []).map((r) => {
     const u = one(r.users as Person | Person[] | null)

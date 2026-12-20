@@ -40,18 +40,6 @@ export const UserRepository = {
             name
           )
         ),
-        salary_tracking!salary_tracking_user_id_fkey (
-          id,
-          user_id,
-          date,
-          salary,
-          pay_period,
-          is_active,
-          currency_id,
-          currency (
-            symbol
-          )
-        ),
         address (
           id,
           street,
@@ -72,11 +60,7 @@ export const UserRepository = {
     if (!data) return null
 
     // Pick the active work_tracking record (end_date is null), fall back to most recent
-    const activeWt = data.work_tracking?.find((wt: any) => wt.end_date === null) ?? data.work_tracking?.[0] ?? null
-    const activeSalaryRaw = data.salary_tracking?.find((st: { is_active: boolean }) => st.is_active) ?? data.salary_tracking?.[0] ?? null
-    const activeSalary = activeSalaryRaw
-      ? { ...activeSalaryRaw, symbol: activeSalaryRaw.currency?.symbol }
-      : null
+    const activeWt = data.work_tracking?.find((wt: { end_date: string | null }) => wt.end_date === null) ?? data.work_tracking?.[0] ?? null
     const address = Array.isArray(data.address) ? data.address[0] ?? null : data.address ?? null
     const joinedRole = Array.isArray(data.assigned_role) ? data.assigned_role[0] ?? null : data.assigned_role ?? null
     const permissionRole = joinedRole && joinedRole.tenant_id === data.tenant_id
@@ -106,18 +90,9 @@ export const UserRepository = {
       responsible_user_id: activeWt?.responsible_user_id ?? null,
       responsible_user_name: null,
       start_date: activeWt?.start_date ?? null,
-      salary: activeSalary,
+      salary: null,
       address,
     }
-  },
-
-  async findPersonalNumbers(tenantId: string): Promise<Map<string, string | null>> {
-    const { data, error } = await supabaseAdmin
-      .from("users")
-      .select("id, personal_number")
-      .eq("tenant_id", tenantId)
-    if (error) throw new Error(error.message)
-    return new Map((data ?? []).map((u: { id: string; personal_number: string | null }) => [u.id, u.personal_number ?? null]))
   },
 
   async findByEmail(email: string): Promise<User | null> {
@@ -153,12 +128,6 @@ export const UserRepository = {
         user_profiles (
           file_url,
           created_at
-        ),
-        salary_tracking!salary_tracking_user_id_fkey (
-          salary,
-          pay_period,
-          is_active,
-          currency:currency_id ( symbol )
         )
       `)
       .eq("tenant_id", tenantId)
@@ -167,7 +136,7 @@ export const UserRepository = {
 
     return (data ?? []).map((u) => {
       // Pick active record (end_date null), fall back to most recent
-      const wt = (u.work_tracking ?? []).find((r: any) => r.end_date === null)
+      const wt = (u.work_tracking ?? []).find((r) => r.end_date === null)
              ?? u.work_tracking?.[0]
              ?? null
       // PostgREST returns the joined department as object or array depending on cardinality
@@ -176,14 +145,11 @@ export const UserRepository = {
       // A user should have at most one profile picture; fall back to most recent if duplicates slipped in
       const profiles = u.user_profiles ?? []
       const latestProfile = profiles.length > 1
-        ? [...profiles].sort((a: any, b: any) => b.created_at.localeCompare(a.created_at))[0]
+        ? [...profiles].sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
         : profiles[0] ?? null
       const profile_picture_url = latestProfile
         ? supabaseAdmin.storage.from("profiles").getPublicUrl(latestProfile.file_url).data.publicUrl
         : null
-
-      const activeSalary = (u.salary_tracking ?? []).find((s: any) => s.is_active) ?? null
-      const salaryCurrency = Array.isArray(activeSalary?.currency) ? activeSalary.currency[0] : activeSalary?.currency
 
       return {
         id: u.id,
@@ -198,9 +164,7 @@ export const UserRepository = {
         department_id: wt?.department_id ?? null,
         department_name: dept?.name ?? null,
         position_name: wt?.position_name ?? null,
-        salary: activeSalary?.salary ?? null,
-        salary_symbol: salaryCurrency?.symbol ?? null,
-        salary_pay_period: activeSalary?.pay_period ?? null,
+        salary: null, salary_symbol: null, salary_pay_period: null,
       }
     })
   },

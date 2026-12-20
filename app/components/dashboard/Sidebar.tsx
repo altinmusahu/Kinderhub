@@ -6,7 +6,7 @@ import { useState } from "react"
 import {
   LayoutDashboard, Users, UserSquare2, BookOpen,
   Receipt, MessageSquare, FileText, Calendar, Settings,
-  PanelLeftClose, PanelLeftOpen, X, Utensils, LogOut, ClipboardList, CalendarClock, ShieldCheck,
+  PanelLeftClose, PanelLeftOpen, X, Utensils, LogOut, ClipboardList, CalendarClock, ShieldCheck, Wallet,
 } from "lucide-react"
 import type { PermissionLevel, ResourceKey } from "@/lib/permissions/resources"
 import { initialsFromName } from "@/components/ui/helper"
@@ -46,6 +46,7 @@ const WORKSPACE_ITEMS = [
   { href: "/dashboard/classes",   icon: BookOpen,        label: "Classes",   badge: "classes" as const,  resources: ["classes"] },
   { href: "/dashboard/food-menus", icon: Utensils,       label: "Food & menus", badge: null,   resources: ["food_supplies", "curriculum"] },
   { href: "/dashboard/billing",   icon: Receipt,         label: "Billing",   badge: 9,         resources: ["billing"] },
+  { href: "/dashboard/payroll", icon: Wallet, label: "Payslips", badge: null, resources: null },
   { href: "/dashboard/messages",  icon: MessageSquare,   label: "Messages",  badge: 3,         resources: ["messages"] },
   { href: "/dashboard/documents", icon: FileText,        label: "Documents", badge: null,      resources: ["documents"] },
 ] satisfies { href: string; icon: typeof Users; label: string; badge: number | "families" | "staff" | "classes" | null; resources: ResourceKey[] | null }[]

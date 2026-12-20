@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
-import { UserService, userByIdWithAhvVisibility, userByIdWithPayVisibility } from "@/app/api/modules/user/user.service"
+import { UserService, userByIdWithAhvVisibility } from "@/app/api/modules/user/user.service"
+import { auditPayroll } from "@/app/api/modules/payroll/payroll.audit"
+import { SalaryTrackingService } from "@/app/api/modules/salary_tracking/salary_tracking.service"
 import { updateUserSchema } from "@/app/api/modules/user/user.validation"
 import { getTenant } from "@/lib/get-tenant"
 import { logActivity } from "@/lib/log-activity"
@@ -15,7 +17,11 @@ export async function GET(_req: NextRequest, { params }: Params) {
     const session = await getTenant()
     const { id } = await params
     const user = await UserService.getById(id, session.tenant_id)
-    const visible = userByIdWithPayVisibility(userByIdWithAhvVisibility(user, await canViewStaffAhv(session, id)), await canViewStaffPay(session, id))
+    const visible = userByIdWithAhvVisibility(user, await canViewStaffAhv(session, id))
+    if (await canViewStaffPay(session, id)) {
+      visible.salary = await SalaryTrackingService.getActiveByUser(id)
+      if (visible.salary) await auditPayroll(session, "view", "salary", [id])
+    }
     return NextResponse.json(visible)
   } catch (error) {
     const status = error instanceof Error && error.message === "Unauthorized" ? 401 : 404

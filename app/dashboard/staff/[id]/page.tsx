@@ -2,12 +2,14 @@ import { cookies } from "next/headers"
 import { redirect, notFound } from "next/navigation"
 import Link from "next/link"
 import { verifyToken, cookieName } from "@/lib/auth"
-import { UserService, userByIdWithAhvVisibility, userByIdWithPayVisibility } from "@/app/api/modules/user/user.service"
+import { UserService, userByIdWithAhvVisibility } from "@/app/api/modules/user/user.service"
 import { canEditStaffAhv, canViewStaffAhv, canViewStaffPay } from "@/lib/permissions/payroll"
+import { auditPayroll } from "@/app/api/modules/payroll/payroll.audit"
 import { SalaryTrackingService } from "@/app/api/modules/salary_tracking/salary_tracking.service"
 import { UserProfilesService } from "@/app/api/modules/user_profiles/user_profiles.service"
 import { UserProfilesRepository } from "@/app/api/modules/user_profiles/user_profiles.repository"
 import { avatarColor, formatDate, formatDateLong, formatMoney, initials } from "@/components/ui/helper"
+import { localToday } from "@/lib/zurich-time"
 import { payPeriodShort } from "@/lib/pay-period"
 import EmployeeTabs from "./EmployeeTabs"
 import MobileMenuButton from "@/app/components/dashboard/MobileMenuButton"
@@ -45,9 +47,8 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
   const canViewAhv = await canViewStaffAhv(session, id)
   const canEditAhv = canEdit && await canEditStaffAhv(session)
   user = userByIdWithAhvVisibility(user, canViewAhv)
-  // Salary: only the person themselves or payroll authority (staff: full).
   const canViewPay = await canViewStaffPay(session, id)
-  user = userByIdWithPayVisibility(user, canViewPay)
+  const canEditPay = await can(session, "payroll", "full")
 
   // Staff checks (D6): own resource, independent of staff access.
   const [canViewChecks, canEditChecks, canDeleteChecks] = await Promise.all([
@@ -55,6 +56,8 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
   ])
 
   const activeSalary = canViewPay ? await SalaryTrackingService.getActiveByUser(id) : null
+  if (activeSalary) await auditPayroll(session, "view", "salary", [id])
+  user = { ...user, salary: activeSalary }
   const profilePicture = await UserProfilesService.getByUser(id)
   const profilePictureUrl = profilePicture ? UserProfilesRepository.getPublicUrl(profilePicture.file_url) : null
 
@@ -63,7 +66,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
   const fullName = `${user.user.name} ${user.user.lastname}`
   const joinedDate = formatDateLong(user.user.created_at)
   const tenureYears = (Math.floor(
-    (Date.now() - new Date(user.user.created_at).getTime()) / (365.25 * 86_400_000) * 10
+    (new Date(localToday()).getTime() - new Date(user.user.created_at).getTime()) / (365.25 * 86_400_000) * 10
   ) / 10).toFixed(1).replace(/\.0$/, "")
 
   return (
@@ -193,7 +196,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
         </div>
 
         {/* All tabs + content — client component */}
-        <EmployeeTabs user={user} userId={id} canEdit={canEdit} canManageRoles={canManageRoles} canViewPay={canViewPay} ahvAccess={{ canView: canViewAhv, canEdit: canEditAhv }} viewerRole={session.role} checks={{ canView: canViewChecks, canEdit: canEditChecks, canDelete: canDeleteChecks }} />
+        <EmployeeTabs user={user} userId={id} canEdit={canEdit} canManageRoles={canManageRoles} canViewPay={canViewPay} canEditPay={canEditPay} ahvAccess={{ canView: canViewAhv, canEdit: canEditAhv }} viewerRole={session.role} checks={{ canView: canViewChecks, canEdit: canEditChecks, canDelete: canDeleteChecks }} />
       </div>
     </div>
   )

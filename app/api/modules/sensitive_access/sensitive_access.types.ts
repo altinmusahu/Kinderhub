@@ -2,7 +2,7 @@
 // Every view, edit or export of sensitive data writes a row through SensitiveAccessService.record()
 // BEFORE the data is returned, so there is never an unlogged access.
 
-export const SENSITIVE_RESOURCES = ["kid_health", "incident_health", "staff_checks"] as const
+export const SENSITIVE_RESOURCES = ["kid_health", "incident_health", "staff_checks", "payroll"] as const
 export type SensitiveResource = typeof SENSITIVE_RESOURCES[number]
 
 export const SENSITIVE_ACTIONS = ["view", "edit", "export"] as const
@@ -13,6 +13,7 @@ export const SENSITIVE_CONTEXTS = [
   "profile", "class_roster", "menu", "allergy_sheet", "health_export",
   // incident_health
   "class_incidents", "kid_incidents", "incident_report",
+  "salary", "payroll_terms", "payroll_run", "payslip", "payroll_annual", "payroll_payment",
   // staff_checks
   "staff_profile", "staff_compliance", "new_hire_report", "new_hire_export",
 ] as const

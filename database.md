@@ -150,6 +150,9 @@ Data table of work tracking for an user
 | `qualification_level` | `text` | Nullable (= not set). `qualified / in_training / assistant / intern / other` (Zod). `20261220150000` |
 | `counts_toward_ratio` | `boolean` | NOT NULL, default true |
 | `employment_percentage` | `numeric(5,2)` | Nullable; > 0 and ≤ 100 (Pensum) |
+| `thirteenth_salary` / `withholding_tax` | `boolean` | Payroll only. Both default to false |
+| `withholding_canton` / `withholding_code` | `text` | Required when withholding is enabled |
+| `children_allowances` | `integer` | Nonnegative count, default 0 |
 
 ## Table `families`
 
@@ -769,12 +772,12 @@ Rows are written by `public.enroll_kid_in_class(...)` (`20261219110200_enroll_ki
 | `id` | `uuid` | Primary, default `gen_random_uuid()` |
 | `tenant_id` | `uuid` | FK → `tenants(id)` |
 | `user_id` | `uuid` | FK → `users(id)` — who viewed it |
-| `resource` | `text` | `'kid_health' \| 'incident_health' \| 'staff_checks'` (Zod). Rows before 19 Dec 2026 may say `'health'` (interim name) |
+| `resource` | `text` | `'kid_health' \| 'incident_health' \| 'staff_checks' \| 'payroll'` (Zod). Rows before 19 Dec 2026 may say `'health'` (interim name) |
 | `action` | `text` | `'view' \| 'edit' \| 'export'` (Zod), default `'view'` |
 | `context` | `text` | Where it was shown: `profile, class_roster, menu, allergy_sheet, health_export` (Zod). Rows copied from `kid_health_access_log` without a context carry the action |
 | `subject_type` / `subject_id` | `text` / `uuid` | `'kid'` + kid id, `'class'` + class id, `'incident'` + incident id, `'user'` + staff id, or `'tenant'` + tenant id (overviews, exports) |
 | `kid_ids` | `uuid[]` | Children whose health notes were actually returned (GIN index) |
-| `user_ids` | `uuid[]` | NOT NULL, default `'{}'`. Staff members whose checks were returned (`staff_checks`; GIN index). `20261220160100` |
+| `user_ids` | `uuid[]` | NOT NULL, default `'{}'`. Staff members whose checks or payroll records were accessed (GIN index). `20261220160100` |
 | `created_at` | `timestamptz` | default `now()` |
 
 `kid_health_access_log` (created in `20261219120100`) is **superseded**: its rows were copied here and nothing reads or writes it. Dropped by `20261220190000_drop_legacy.sql` (run only after confirmation).
@@ -1065,3 +1068,39 @@ A fully subsidised family invoice (total 0) is still created and issued as a sta
 ### Place confirmation (`lib/billing/place-confirmation.ts`)
 
 Child profile → Subsidies: per planned / active booking the values a voucher portal (e.g. kiBon) asks for, plus a text block to copy: start / end, days and day units per week, care %, monthly fee (contract fee; percentage tariff = price × care %; day / half-day tariff = average month: units per week × 52 / 12 × price, rounded once to 1 Rappen), meals per week and price (≈ per month = weekly × 52 / 12), the child's subsidies and care-% warnings.
+
+## Payroll and payslips
+
+Apply these migrations in order after the existing employment, settings, document and sensitive access migrations.
+
+| Migration | Purpose |
+|---|---|
+| `20261220220000_payroll_terms.sql` | Adds payroll terms on `work_tracking`, an unconfirmed current-year rate template and role permissions. |
+| `20261220220100_payroll_runs.sql` | Creates monthly runs and payslips. Triggers validate lines, lock approved records and check correction references. |
+| `20261220220200_payroll_reporting.sql` | Provides the effective salary basis and annual employee totals grouped by currency. |
+
+### Access and privacy
+
+The dashboard route is `/dashboard/payroll`. Every employee can open their own approved statements for a selected year. Management rights come from Settings → Team & access → Payroll. Owner and Admin start with full access. Other roles start with none.
+
+| Payroll level | Additional access |
+|---|---|
+| View | See staff pay and monthly runs, including approved PDFs. |
+| Edit | Set employment terms, create drafts and discard unapproved runs. |
+| Full | Change salary history, confirm rates, approve runs and download annual CSV and payment files. |
+
+Personal payroll views, edits and exports go through `SensitiveAccessService.record()` with resource `payroll` and affected staff IDs. Failure to record access blocks the request. General activities contain record references without salary figures. Default staff exports exclude pay and AHV/AVS numbers. The employee lookup used by the assistant does not query salary history.
+
+### Calculation and review
+
+1. Choose a month. In Annual rates, review the examples and confirm the values for the selected year. The payroll API validates `tenant_settings` keys of the form `payroll.rates.2026` separately from generic settings. Missing years start unconfirmed. Percentages use integer basis points and the per-child monthly amount uses CHF minor units.
+2. Check the latest applicable employment record and salary for each selected employee. Enter paid hours for hourly salaries. The salary is already at the contracted workload. Yearly pay is distributed over twelve months with cumulative rounding. A 13th salary is shown as a monthly share, included for yearly pay and added at one twelfth for monthly and hourly pay. There is no automatic partial-month proration.
+3. Create a draft and review each breakdown. The flat employee rates apply to gross pay, including allowances and gross corrections. Withholding requires a matching canton and code. Check special cases, caps and exemptions separately. The tool does not provide certified payroll or Swissdec reporting.
+4. Approve after review. Each tenant has one `payroll_runs` row per first-of-month date, with a confirmed `rates_snapshot`. If rates change before approval, discard the draft and recalculate it. Approval records the active approver and time.
+5. A `payslips` row holds employee, run, currency, gross and net minor units, signed JSON lines and `pdf_document_id`. The first line stores employee and employer names, period and salary inputs. A gross or net correction must reference the same employee's approved slip in the preceding calendar month and the same currency. Approved amounts stay unchanged.
+
+### Files
+
+- Approval archives a German PDF in the existing private `documents` bucket. Metadata uses `entity_type = 'payslip'` without a general document subject. French and Italian copies use the same snapshot. Only authenticated downloads are available.
+- The annual CSV provides salary-certificate inputs from approved runs, with signed components, gross and net amounts. It is a working file for review.
+- The payment export creates a domestic CHF `pain.001.001.09` salary batch for positive net amounts. Enter ordinary CH or LI IBANs at download time. The application does not persist the accounts or transmit payment instructions to a bank. Repeated downloads keep the same run and transfer identifiers. Verify the file with the bank before use.

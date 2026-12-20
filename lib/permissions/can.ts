@@ -19,6 +19,7 @@ async function getPermissionLevel(session: SessionPayload, resource: ResourceKey
   const { data: perm, error: permError } = await supabaseAdmin
     .from("role_permissions")
     .select("level")
+    .eq("tenant_id", session.tenant_id)
     .eq("role_id", user.role_id)
     .eq("resource", resource)
     .maybeSingle()

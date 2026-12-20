@@ -8,7 +8,7 @@ export type DocumentCategory = typeof DOCUMENT_CATEGORIES[number]
  * kid_medication_plans.authorisation_doc_id). Don't add more per-module FK columns to documents.
  * Feature tasks add their types here (e.g. compliance, subsidies).
  */
-export const DOCUMENT_ENTITY_TYPES = ["incident", "staff_compliance", "invoice", "kid_subsidy"] as const
+export const DOCUMENT_ENTITY_TYPES = ["incident", "staff_compliance", "invoice", "kid_subsidy", "payslip"] as const
 export type DocumentEntityType = typeof DOCUMENT_ENTITY_TYPES[number]
 
 export type Documents = {

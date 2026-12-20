@@ -2,11 +2,13 @@ import { cookies } from "next/headers"
 import Link from "next/link"
 import AddStaffModal from "@/components/ui/AddStaffModal"
 import ExportStaffButton from "@/app/components/dashboard/ExportStaffButton"
-import { UserService, withPayVisibility } from "@/app/api/modules/user/user.service"
+import { UserService } from "@/app/api/modules/user/user.service"
 import { LeaveRequestsService } from "@/app/api/modules/leave_requests/leave_requests.service"
 import { verifyToken, cookieName } from "@/lib/auth"
 import { redirect } from "next/navigation"
-import { UserWithWorkTrackingAndDepartment } from "@/app/api/modules/user/user.types"
+import { SalaryTrackingRepository } from "@/app/api/modules/salary_tracking/salary_tracking.repository"
+import { canViewStaffPay } from "@/lib/permissions/payroll"
+import { auditPayroll } from "@/app/api/modules/payroll/payroll.audit"
 import MobileMenuButton from "@/app/components/dashboard/MobileMenuButton"
 import { AccessDenied } from "@/app/components/dashboard/AccessDenied"
 import { hasAnyAccess, getMyPermissionLevel } from "@/lib/permissions/can"
@@ -45,28 +47,13 @@ export default async function StaffPage() {
   ])
 
   const users = level === "own_only" ? allUsers.filter((u) => u.id === session!.sub) : allUsers
-  // Pay column: only staff:full (payroll) sees everyone's pay; others see their own row's only.
-  const seeAllPay = level === "full"
-
-  const staff: UserWithWorkTrackingAndDepartment[] = users.map((u) => {
-    return {
-      id: u.id,
-      name: u.name,
-      lastname: u.lastname,
-      phone_number: u.phone_number,
-      created_at: u.created_at,
-      is_active: u.is_active,
-      date_of_birth: u.date_of_birth,
-      email: u.email,
-      department_id: u.department_id,
-      department_name: u.department_name,
-      position_name: u.position_name,
-      profile_picture_url: u.profile_picture_url,
-      ...withPayVisibility(
-        { salary: u.salary, salary_symbol: u.salary_symbol, salary_pay_period: u.salary_pay_period },
-        seeAllPay || u.id === session!.sub,
-      ),
-    }
+  const seeAllPay = await canViewStaffPay(session)
+  const ids = users.filter(u => seeAllPay || u.id === session.sub).map(u => u.id)
+  const pay = await SalaryTrackingRepository.directory(tenant_id, ids)
+  await auditPayroll(session, "view", "salary", [...pay.keys()])
+  const staff = users.map(u => {
+    const record = pay.get(u.id)
+    return { ...u, salary: record?.salary ?? null, salary_symbol: record?.symbol ?? null, salary_pay_period: record?.pay_period ?? null }
   })
 
   return (

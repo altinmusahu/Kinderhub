@@ -61,6 +61,7 @@ const req = (method: string, body?: unknown) =>
 const idParams = (id: string) => ({ params: Promise.resolve({ id }) })
 
 function resolve(q: Query) {
+  if (q.table === "sensitive_data_access_log" && q.op === "insert") return { data: null, error: null }
   if (q.table === "families") return { data: h.familyInTenant && q.eq.tenant_id === T1 ? { id: FAMILY } : null, error: null }
   if (q.table === "documents" && q.op === "select" && q.eq.id) return { data: { id: q.eq.id, file_url: `${FAMILY}/a.pdf` }, error: null }
   if (q.table === "documents") return { data: [], error: null }
@@ -112,8 +113,8 @@ describe("PATCH /api/users/:id", () => {
 })
 
 describe("GET /api/users/:id/salary", () => {
-  it("403 for someone else's salary without payroll authority (staff: full)", async () => {
-    h.perms.staff = "edit"
+  it("403 even for staff managers without payroll access", async () => {
+    h.perms.staff = "full"
     const res = await getSalary(req("GET"), idParams(OTHER))
     expect(res.status).toBe(403)
     expect(salaries.getByUser).not.toHaveBeenCalled()
@@ -124,8 +125,11 @@ describe("GET /api/users/:id/salary", () => {
     expect(res.status).toBe(200)
   })
   it("lets payroll authority see anyone's", async () => {
-    h.perms.staff = "full"
+    h.perms.payroll = "view"
     expect((await getSalary(req("GET"), idParams(OTHER))).status).toBe(200)
+    expect(h.db.queries.find(q => q.table === "sensitive_data_access_log")?.payload).toMatchObject({
+      tenant_id: T1, user_id: ME, user_ids: [OTHER], resource: "payroll", action: "view",
+    })
   })
 })
 

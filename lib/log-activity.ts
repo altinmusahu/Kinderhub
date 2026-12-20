@@ -25,6 +25,10 @@ export type ActivityEntity =
   | "Legal info"
   | "Document"
   | "Salary"
+  | "Payroll run"
+  | "Payroll export"
+  | "Payroll terms"
+  | "Payslip"
   | "Food supply"
   | "Class menu"
   | "Role"
@@ -85,6 +89,7 @@ export async function logActivity(
     const { data } = await supabaseAdmin
       .from("users")
       .select("name, lastname")
+      .eq("tenant_id", session.tenant_id)
       .eq("id", session.sub)
       .single()
 

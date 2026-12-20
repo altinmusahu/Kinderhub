@@ -56,9 +56,9 @@ function OverviewTab({ user, userId, canManageRoles, canViewPay, ahvAccess }: { 
   )
 }
 
-export default function EmployeeTabs({ user, userId, canEdit, canManageRoles, canViewPay, ahvAccess, viewerRole, checks }: { user: UserById; userId: string; canEdit: boolean; canManageRoles: boolean; canViewPay: boolean; ahvAccess: AhvAccess; viewerRole: string; checks: { canView: boolean; canEdit: boolean; canDelete: boolean } }) {
+export default function EmployeeTabs({ user, userId, canEdit, canManageRoles, canViewPay, canEditPay, ahvAccess, viewerRole, checks }: { user: UserById; userId: string; canEdit: boolean; canManageRoles: boolean; canViewPay: boolean; canEditPay: boolean; ahvAccess: AhvAccess; viewerRole: string; checks: { canView: boolean; canEdit: boolean; canDelete: boolean } }) {
   const searchParams = useSearchParams()
-  // Salary tab only for the person themselves or payroll authority (staff: full).
+  // Salary tab only for the person themselves or payroll viewers.
   // Compliance (staff checks, D6) only with the staff_checks permission.
   const visibleTabs = TABS.filter((t) => (t !== "Salary" || canViewPay) && (t !== "Compliance" || checks.canView))
   const requested = matchTab(TABS, searchParams.get("tab")) ?? "Overview"
@@ -79,7 +79,7 @@ export default function EmployeeTabs({ user, userId, canEdit, canManageRoles, ca
       </div>
 
       {active === "Overview"  && <OverviewTab  user={user} userId={userId} canManageRoles={canManageRoles} canViewPay={canViewPay} ahvAccess={ahvAccess} />}
-      {active === "Salary"    && canViewPay && <SalaryTab    userId={userId} canEdit={ahvAccess.canEdit || false} />}
+      {active === "Salary"    && canViewPay && <SalaryTab    userId={userId} canEdit={canEditPay} />}
       {active === "Leaves"    && <LeavesTab    userId={userId} canReview={canEdit} viewerRole={viewerRole} />}
       {active === "Schedule"  && <ScheduleTab  userId={userId} />}
       {active === "Documents" && <DocumentsTab userId={userId} title="Employees files" canEdit={canEdit} />}

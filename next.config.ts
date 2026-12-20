@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   // that render invoice PDFs.
   serverExternalPackages: ["pdfkit", "swissqrbill"],
   outputFileTracingIncludes: {
+    "/api/payroll/**": ["./node_modules/pdfkit/js/**"],
     "/api/billing/**": ["./node_modules/pdfkit/js/**"],
   },
 };

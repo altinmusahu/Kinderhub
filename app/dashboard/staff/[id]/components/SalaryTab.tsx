@@ -108,7 +108,7 @@ function AddSalaryForm({ userId, onAdded }: { userId: string; onAdded: (row: Sal
   )
 }
 
-// canEdit = payroll authority (staff: full), the level POST/DELETE /api/users/:id/salary require.
+// canEdit = full payroll access, the level POST/DELETE /api/users/:id/salary require.
 export function SalaryTab({ userId, canEdit }: { userId: string; canEdit: boolean }) {
   const [rows, setRows] = useState<SalaryRow[] | null>(null)
   const [loading, setLoading] = useState(false)

@@ -18,29 +18,20 @@ export function withAhvVisibility<T extends { personal_number?: string | null }>
   return { ...user, personal_number: maskAhv(user.personal_number) }
 }
 
-/** Salary figures on a directory row, removed unless the viewer may see this person's pay. */
-export function withPayVisibility<T extends { salary: number | null; salary_symbol: string | null; salary_pay_period: string | null }>(row: T, canView: boolean): T {
-  return canView ? row : { ...row, salary: null, salary_symbol: null, salary_pay_period: null }
-}
-
 export function userByIdWithAhvVisibility(user: UserById, canView: boolean): UserById {
   return canView ? user : { ...user, user: withAhvVisibility(user.user, false) }
 }
 
-/** Removes the current salary record unless the viewer may see this person's pay. */
-export function userByIdWithPayVisibility(user: UserById, canView: boolean): UserById {
-  return canView ? user : { ...user, salary: null }
+function withoutPassword(user: User): Omit<User, "password_hash"> {
+  const safe: Omit<User, "password_hash"> & { password_hash?: string } = { ...user }
+  delete safe.password_hash
+  return safe
 }
 
 export const UserService = {
   async getAll(tenantId: string): Promise<Omit<User, "password_hash">[]> {
     const users = await UserRepository.findAll(tenantId)
-    return users.map(({ password_hash, ...u }) => u)
-  },
-
-  /** id → AHV/AVS number, for exports by someone with payroll authority. */
-  async getAhvNumbers(tenantId: string): Promise<Map<string, string | null>> {
-    return UserRepository.findPersonalNumbers(tenantId)
+    return users.map(withoutPassword)
   },
 
   async getUsersWithWorkTrackingAndDepartment(tenantId: string): Promise<UserWithWorkTrackingAndDepartment[]> {
@@ -56,8 +47,7 @@ export const UserService = {
   async findByEmail(email: string): Promise<Omit<User, "password_hash"> | null> {
     const user = await UserRepository.findByEmail(email)
     if (!user) return null
-    const { password_hash, ...rest } = user
-    return rest
+    return withoutPassword(user)
   },
 
   async create(input: CreateUserInput, tenantId: string): Promise<Omit<User, "password_hash">> {
@@ -111,8 +101,7 @@ export const UserService = {
         entitled_leave_days ?? DEFAULT_ANNUAL_ENTITLEMENT_DAYS
       )
 
-      const { password_hash: removedHash, ...rest } = user
-      return rest
+      return withoutPassword(user)
     } catch (error) {
       await Promise.allSettled([
         UserRepository.delete(authData.user.id, tenantId),
@@ -160,8 +149,7 @@ export const UserService = {
       created_at: new Date().toISOString().split("T")[0],
     })
 
-    const { password_hash: removedHash, ...rest } = user
-    return rest
+    return withoutPassword(user)
   },
 
   async update(id: string, tenantId: string, input: UpdateUserInput): Promise<Omit<User, "password_hash">> {
@@ -175,8 +163,7 @@ export const UserService = {
     if (Object.keys(userFields).length === 0) return existing.user
 
     const user = await UserRepository.update(id, tenantId, userFields)
-    const { password_hash: _, ...rest } = user
-    return rest
+    return withoutPassword(user)
   },
 
   async changePassword(id: string, tenantId: string, newPassword: string): Promise<void> {
