@@ -3,6 +3,8 @@ import { ratioRulesSchema } from "../ratio/ratio.validation"
 import { DEFAULT_RATIO_RULES } from "@/lib/ratio-engine"
 import { complianceRulesSchema } from "../staff_compliance/staff_compliance.validation"
 import { DEFAULT_COMPLIANCE_RULES } from "@/lib/staff-compliance"
+import { billingRulesSchema, billingSettingsSchema, dunningSettingsSchema } from "../billing/billing.settings"
+import { DEFAULT_BILLING_RULES, DEFAULT_BILLING_SETTINGS, DEFAULT_DUNNING } from "@/lib/billing/settings"
 
 /**
  * Every tenant setting: one Zod schema per key, with its default. A tenant without a row for a
@@ -69,6 +71,25 @@ export const TENANT_SETTINGS = {
   "compliance.rules": {
     schema: complianceRulesSchema,
     default: DEFAULT_COMPLIANCE_RULES,
+  },
+  /**
+   * Invoicing (lib/billing/settings.ts): creditor (null = from tenant_legal_info), IBAN / QR-IBAN,
+   * number format, payment terms, VAT (off), invoice language, currency (null = the CHF row),
+   * accounting accounts for the CSV export. The Kita's own account data, no personal data.
+   */
+  billing: {
+    schema: billingSettingsSchema,
+    default: DEFAULT_BILLING_SETTINGS,
+  },
+  /** Monthly run: sibling discount, absence credit, meals. */
+  "billing.rules": {
+    schema: billingRulesSchema,
+    default: DEFAULT_BILLING_RULES,
+  },
+  /** Reminders (levels 1–3): days after due, fee, email subject and text. Off by default. */
+  "billing.dunning": {
+    schema: dunningSettingsSchema,
+    default: DEFAULT_DUNNING,
   },
 } as const satisfies Record<string, { schema: z.ZodType; default: unknown }>
 

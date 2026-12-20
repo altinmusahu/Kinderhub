@@ -5,6 +5,8 @@ export const NOTIFICATION_TYPES = [
   "general", "incident_review", "incident_acknowledged", "contract_signed",
   // Daily staff-compliance job: one staff member's own check, and the managers' digest.
   "compliance_due", "compliance_digest",
+  // Daily billing job: reminders sent today (counts only).
+  "billing_reminders",
 ] as const
 export type NotificationType = typeof NOTIFICATION_TYPES[number]
 

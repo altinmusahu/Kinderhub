@@ -274,18 +274,20 @@ Data table of kids per family
 
 ## Table `billing`
 
-Data table of billings per family
+Invoice header (one row per invoice). Since 20 Dec 2026 real invoicing: see **Invoicing** at the end.
 
 ### Columns
 
 | Name | Type | Constraints |
 |------|------|-------------|
 | `id` | `uuid` | Primary |
-| `invoice_number` | `text` |  Unique |
-| `family_id` | `uuid` |  |
-| `amount` | `numeric` |  |
+| `invoice_number` | `text` | Unique per tenant (`billing_tenant_invoice_number_idx`). Null while draft; set only by `issue_invoice()` |
+| `family_id` | `uuid` | Nullable (subsidy-programme invoices) |
+| `amount` | `numeric` | **Legacy** (major units), still written = total; dropped by `20261220190100` |
 | `due_date` | `date` |  |
-| `status` | `text` |  |
+| `status` | `text` | `draft, issued, partially_paid, paid, overdue, void` (Zod) |
+| `tenant_id` | `uuid` | NOT NULL, FK |
+| … | | invoicing columns: see **Invoicing** |
 
 ## Table `activities`
 
@@ -971,4 +973,47 @@ Permission resource `staff_checks` (**sensitive**, D6): Owner/Admin full, every 
 - **Rules**: `tenant_settings` key `compliance.rules`: `required_for_all`, `required_by_role` (`roles.id` → types), `renewal_months` per type, `expiring_within_days` (60), `new_hire_days` (90). Defaults (placeholders): both criminal-record extracts and paediatric first aid for everyone; first aid 24 months, extracts 36 months. Editing needs `staff_checks` and `settings` edit.
 - **Screens**: `/dashboard/staff/compliance` (needs attention: expired / missing / expiring / not verified; new-hire report by first `work_tracking.start_date`, incl. future starters, with Excel export), staff profile → Compliance tab (status per required check, history, verify, files, access log for `full`).
 - **Daily job** `/api/cron/compliance` (`vercel.json`, 06:00 UTC, `CRON_SECRET`): tells each staff member once per item and milestone (missing / expiring / expired; `notifications.dedupe_key`, type `compliance_due`) and sends the roles with `staff_checks` access a digest (type `compliance_digest`, counts only) on days with a new milestone and on Mondays while anything is open; both also emailed when `notifications.email_enabled`. Idempotent: a second run the same day sends nothing.
+
+## Invoicing (20 Dec 2026, `20261220170000`–`170400`)
+
+Permission resource `billing` (existing): view = lists, invoices, PDFs, family Billing tab; edit = drafts, monthly run, issuing, payments, bank files; full = void, delete manual payments, tariffs, settings, accounting export. All money in **integer minor units** (Rappen) with `currency_id → currency`; the default currency is the tenant's CHF row (created per tenant if missing).
+
+### `billing` — invoice header (`20261220170000`, `170100`)
+
+Added: `currency_id` (FK currency), `period_start` / `period_end`, `issued_at`, `subtotal_minor` / `total_minor` / `paid_minor` (int ≥ 0), `qr_reference` (unique per tenant), `pdf_document_id` (FK documents, set null), `reminder_level` (0–3), `last_reminder_at`, `payer_type` (`family | subsidy_program`, default family), `payer_id` (no FK: a subsidy programme has no table yet), `updated_at`, `invoice_seq` / `invoice_seq_scope`. `family_id` nullable. Old statuses mapped (paid/settled → paid, overdue/late → overdue, partial… → partially_paid, void/cancel… → void, rest → issued); `total_minor` = `round(amount × 100)`. One non-void family invoice per `period_start` (unique index), so a monthly run can't bill a family twice.
+
+- **Gap-free numbers**: `issue_invoice(tenant, id, scope, prefix, suffix, pad, issued_at)` (security definer, service role only) takes a per-tenant-and-scope advisory lock, numbers the draft with max(seq)+1 in its scope (skipping numbers already taken by imported invoices) and sets it `issued`, all in one transaction. Drafts have no number, so deleting a draft leaves no gap; trigger `billing_protect_numbers` refuses deleting a numbered invoice and changing its number/seq. A mistake is **voided** (number stays). Format in settings: `{YYYY}`, `{YY}`, `{SEQ:n}` (default `{YYYY}-{SEQ:5}`, yearly reset: scope = year).
+- **QR reference**: with a QR-IBAN → QRR (26 digits: scope + seq, mod-10 recursive check digit); with a normal IBAN → SCOR (RF creditor reference, ISO 11649). Unique per tenant, used to match bank credits.
+- **PDF**: A4 invoice + Swiss QR-bill (IG QR-bill v2.3, `swissqrbill` + `pdfkit`, structured "S" addresses). Stored as `documents` with `entity_type = 'invoice'`, `entity_id` = invoice id, no subject (hidden from document lists, not deletable via `/api/documents`). Generated on issue; if that fails, on the first download. The debtor is the family's first active parent; the address is shown structured when `parents.address` parses as "street no, NPA city", otherwise only the name. Reminder PDFs (open amount) are rendered on the fly, not stored.
+- Status `overdue` / `partially_paid` / `paid` is derived from `paid_minor` and the due date (daily job + after every payment).
+
+### `billing_lines` (`20261220170200`)
+
+`id, tenant_id, billing_id (FK cascade), kid_id (set null), booking_id (set null), description, quantity numeric(12,4), unit_price_minor, amount_minor, line_type (tuition, meal, extra, discount, subsidy, fee), position, created_at`. DB check `amount_minor = round(quantity × unit_price_minor)`; discounts are negative unit prices. VAT (when enabled) = total − subtotal.
+
+### `payments` (`20261220170200`)
+
+`id, tenant_id, billing_id (set null), family_id (set null), amount_minor > 0, currency_id, paid_at date, method (qr_bill, bank_transfer, cash, card, other), bank_reference, source (manual, camt054, camt053), import_key (unique per tenant: bank entry ref, so a re-uploaded file books nothing twice), payer_name, created_by, created_at`. Both ids null = in the manual match queue; only `family_id` = credit on the family's account. Legacy invoices with status paid got one payment each (`import_key 'legacy:<id>'`).
+
+**`families.balance`** is no longer written or read: the balance is computed = Σ `total_minor` of non-draft, non-void invoices − Σ payments, per family. Column dropped by `20261220190100`.
+
+### `tariffs` (`20261220170300`)
+
+`id, tenant_id, name, unit (day, half_day, percentage_month), price_minor ≥ 0, currency_id, valid_from, valid_until, location_id (FK locations), age_band jsonb {min_months, max_months}, income_bands jsonb [{label, max_income_minor, price_minor}], created_at, updated_at`. Every distinct `families.plan` was migrated as a tariff with **price 0** (flagged in the UI and run until priced); `families.plan` stays as the label that picks the tariff. `income_bands` are stored but not applied yet (no household income on families).
+
+### Monthly run (`lib/billing/run.ts`)
+
+Preview (writes nothing) → confirm (drafts for the chosen families, recomputed server-side) → issue (batches of 25). Per booking (`kid_bookings` active/ended overlapping the month): a **signed contract's `monthly_fee_minor`** wins, else the tariff named like the family's plan, else the most specific valid tariff (location, age band, newest). Pro-rata = booked day units in the month ÷ units if the booking covered the whole month (class open weekdays × booked full/half days, `booking.day_units`). `percentage_month`: price × care % × fraction; `day`: per booked day unit; `half_day`: per half day. Then meals (per booked day of the chosen kinds), absence credit for runs of ≥ N booked days absent in the **previous** month (`kid_attendance`), sibling discount on the 2nd / further child by tuition, VAT. A family with a total ≤ 0 is not invoiced.
+
+### Settings (`tenant_settings`)
+
+- `billing`: creditor (null = from `tenant_legal_info`), `iban`, `qr_iban`, `numbering {format, reset}`, `payment_terms_days` (30), `vat {enabled false, rate_percent 8.1, number}`, `language` (de/fr/it/en), `currency_id` (null = CHF row), `accounting` accounts (1100 / 3400 / 1020 / 2200 / 3800).
+- `billing.rules`: `sibling_discount`, `absence`, `meals` (all off by default).
+- `billing.dunning`: `enabled` (off), 3 levels `{days_after_due 10/30/50, fee_minor 0/20.00/30.00, subject, body}` with placeholders.
+
+### Bank files, reminders, export
+
+- **camt.054 / camt.053** upload (`lib/billing/camt.ts`): booked credits only (debits, reversals, pending skipped); amount, currency, booking date, QRR/SCOR reference (structured or found in the unstructured text), debtor name. Matched to the non-draft, non-void invoice with that reference in the same currency; everything else goes to the match queue (suggestions: open invoices with the same open amount).
+- **Daily job** `/api/cron/billing` (`vercel.json`, 06:30 UTC, `CRON_SECRET`): marks past-due invoices overdue; with dunning on, sends the next level (one level at a time, with the days between levels since the last reminder), claimed by a conditional update on `reminder_level` (idempotent), adds the fee as a `fee` line, emails the family's active parents, and sends the billing roles a digest notification (`billing_reminders`, deduped per day).
+- **Accounting export** `GET /api/billing/export?from&to`: CSV journal (UTF-8 BOM, `;`): invoices issued in the period (receivables / revenue, fees, VAT), voids reversed on the void date, payments (bank / receivables). Unmatched bank payments are left out until matched.
 

@@ -122,7 +122,7 @@ export const WaitlistRepository = {
     guardian?: { firstname: string; lastname: string; email: string | null; phone_number: string | null }
   }): Promise<{ kidId: string; familyId: string }> {
     const { data: fam, error: famErr } = await supabaseAdmin
-      .from("families").insert({ name: p.family_name, status: "Prospect", plan: "Full-time", balance: 0, tenant_id: tenantId })
+      .from("families").insert({ name: p.family_name, status: "Prospect", plan: "Full-time", tenant_id: tenantId })
       .select("id").single()
     if (famErr) throw new Error(famErr.message)
     const { data: kid, error: kidErr } = await supabaseAdmin

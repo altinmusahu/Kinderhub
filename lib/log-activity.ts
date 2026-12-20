@@ -52,6 +52,13 @@ export type ActivityEntity =
   // Staff checks name only the staff member, never the check type or result (D6).
   | "Staff check"
   | "New-hire report"
+  // Invoicing: invoices, payments, tariffs, the monthly run, bank imports, the accounting export.
+  | "Invoice"
+  | "Payment"
+  | "Tariff"
+  | "Billing run"
+  | "Bank import"
+  | "Billing export"
 
 // `ref.id` is the id of the record the activity is about (the kid, parent, document…). It is
 // what lets a detail page list only its own activity (ActivitiesService.getForEntities); rows

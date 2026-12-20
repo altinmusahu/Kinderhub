@@ -65,6 +65,8 @@ function resolve(q: Query) {
     { id: OTHER_FAM, name: "Frei", parents: [{ id: DAD, family_id: OTHER_FAM, firstname: "Tom", lastname: "Frei", has_legal_custody: true }], kids: [] },
   ], error: null }
   if (q.table === "documents") return { data: h.docs, error: null }
+  // Balance = invoices − payments (computed since invoicing); none here.
+  if (q.table === "billing" || q.table === "payments") return { data: [], error: null }
   throw new Error(`unexpected ${q.op} ${q.table}`)
 }
 

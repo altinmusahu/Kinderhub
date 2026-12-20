@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
         name:      body.name,
         status:    body.status    ?? "Active",
         plan:      body.plan      ?? "Full-time",
-        balance:   body.balance   ?? 0,
+        // balance is no longer stored: it is computed from invoices − payments (BillingService).
         tenant_id: session.tenant_id,
       })
       .select()

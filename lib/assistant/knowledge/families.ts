@@ -111,7 +111,7 @@ export const FAMILY_ENTRIES: KnowledgeEntry[] = [
     pathParams: ["familyId"],
     steps: ["Open the family profile.", "On the Overview tab the Billing card shows Plan, Balance due, Since and Status."],
     permission: { resource: "families", authority: "view" },
-    notes: ["The Billing tab on the family profile is empty for now. Use the Billing card on the Overview tab."],
+    notes: ["The balance is computed: issued invoices minus payments. The Billing tab (billing permission) lists the family's invoices, QR-bill PDFs and payments."],
     keywords: ["balance", "owes", "debt", "borxh", "dug", "saldo"],
   },
   {

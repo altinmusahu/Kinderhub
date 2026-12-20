@@ -38,6 +38,7 @@ import { TENANT_SETTINGS } from "@/app/api/modules/tenant_settings/tenant_settin
 import { TenantSettingsRepository } from "@/app/api/modules/tenant_settings/tenant_settings.repository"
 import { DEFAULT_RATIO_RULES } from "@/lib/ratio-engine"
 import { DEFAULT_COMPLIANCE_RULES } from "@/lib/staff-compliance"
+import { DEFAULT_BILLING_RULES, DEFAULT_BILLING_SETTINGS, DEFAULT_DUNNING } from "@/lib/billing/settings"
 
 beforeEach(() => {
   h.rows = []
@@ -83,6 +84,9 @@ describe("TenantSettingsService.getAll", () => {
       "booking.day_units": { full: 1, half_am: 0.5, half_pm: 0.5, full_week_units: 5 },
       "ratio.rules": DEFAULT_RATIO_RULES,
       "compliance.rules": DEFAULT_COMPLIANCE_RULES,
+      billing: DEFAULT_BILLING_SETTINGS,
+      "billing.rules": DEFAULT_BILLING_RULES,
+      "billing.dunning": DEFAULT_DUNNING,
     })
   })
 })

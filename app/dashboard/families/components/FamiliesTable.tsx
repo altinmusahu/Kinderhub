@@ -103,7 +103,7 @@ function buildColumns(canDrillDown: boolean): Column<FamilyWithDetails>[] {
         color: f.balance > 0 ? "#C0392B" : "var(--kh-ink-700)",
         fontWeight: f.balance > 0 ? 600 : 400,
       }),
-      cell: (f) => formatMoney(f.balance, "$"),
+      cell: (f) => formatMoney(f.balance, "CHF "),
     },
     {
       key: "since",

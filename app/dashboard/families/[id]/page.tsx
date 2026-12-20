@@ -40,6 +40,9 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
   const canView = await can(session, "families", "view", id)
   if (!canView) return <AccessDenied />
   const canEdit = await can(session, "families", "edit", id)
+  const [billingView, billingEdit, billingFull] = await Promise.all([
+    can(session, "billing", "view"), can(session, "billing", "edit"), can(session, "billing", "full"),
+  ])
 
   const color = avatarColor(family.id)
   const sc = STATUS_COLORS[family.status] ?? STATUS_COLORS.Active
@@ -163,7 +166,7 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
                   fontFamily: "var(--kh-font-serif)", fontSize: 22, marginTop: 4, lineHeight: 1,
                   color: family.balance > 0 ? "#C0392B" : "var(--kh-sage)",
                 }}>
-                  {formatMoney(family.balance, "$")}
+                  {formatMoney(family.balance, "CHF ")}
                 </div>
                 <div style={{ fontSize: 11, color: "var(--kh-ink-400)", marginTop: 2 }}>since {sinceDate}</div>
               </div>
@@ -173,7 +176,7 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
         </div>
 
         {/* Tabs — client */}
-        <FamilyTabs family={family} canEdit={canEdit} />
+        <FamilyTabs family={family} canEdit={canEdit} billing={{ view: billingView, edit: billingEdit, full: billingFull }} />
       </div>
     </div>
   )

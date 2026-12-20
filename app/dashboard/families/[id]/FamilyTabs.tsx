@@ -12,6 +12,7 @@ import EditParentButton from "./EditParentButton"
 import { KhTooltip } from "@/components/ui/KhTooltip"
 import { DocumentsTab } from "../../staff/[id]/components/DocumentsTab"
 import AddKidButton from "./AddKidButton"
+import { FamilyBillingTab } from "./FamilyBillingTab"
 import { ageYears, formatDate, formatMoney, formatMonthYear, timeAgo } from "@/components/ui/helper"
 
 const BILLING_FIELD_TOOLTIPS: Record<string, string> = {
@@ -227,7 +228,7 @@ function BillingCard({ family }: { family: FamilyDetail }) {
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         {[
           ["Plan", family.plan],
-          ["Balance due", formatMoney(family.balance, "$")],
+          ["Balance due", formatMoney(family.balance, "CHF ")],
           ["Since", formatMonthYear(family.created_at)],
           ["Status", family.status],
         ].map(([label, value]) => (
@@ -351,7 +352,12 @@ function ActivityTab({ familyId }: { familyId: string }) {
   )
 }
 
-export default function FamilyTabs({ family, canEdit }: { family: FamilyDetail; canEdit: boolean }) {
+export default function FamilyTabs({ family, canEdit, billing = { view: false, edit: false, full: false } }: {
+  family: FamilyDetail
+  canEdit: boolean
+  /** The billing permission (the Billing tab needs at least view). */
+  billing?: { view: boolean; edit: boolean; full: boolean }
+}) {
   const searchParams = useSearchParams()
   const [tab, setTab] = useState<Tab>(matchTab(TABS, searchParams.get("tab")) ?? "Overview")
 
@@ -388,6 +394,9 @@ export default function FamilyTabs({ family, canEdit }: { family: FamilyDetail; 
         {tab === "Documents" && <DocumentsTab familyId={family.id} title="Family documents" canEdit={canEdit} />}
         {tab === "Parents" && <ParentsCard parents={family.parents} familyId={family.id} showButton={canEdit} />}
         {tab === "Activity" && <ActivityTab familyId={family.id} />}
+        {tab === "Billing" && (billing.view
+          ? <FamilyBillingTab familyId={family.id} canEdit={billing.edit} canManage={billing.full} />
+          : <p style={{ fontSize: 13, color: "var(--kh-ink-400)" }}>You don&apos;t have access to billing.</p>)}
       </div>
     </>
   )

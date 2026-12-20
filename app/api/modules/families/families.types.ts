@@ -3,7 +3,8 @@ export type Families = {
   name: string
   status: string
   plan: string
-  balance: number
+  /** Not stored any more (column dropped later): only filled by the repository's computed reads. */
+  balance?: number
   tenant_id: string
   created_at: string
 }
@@ -13,6 +14,7 @@ export type FamilyWithDetails = {
   name: string
   status: string
   plan: string
+  /** Computed: issued invoices − payments, in CHF (major units). */
   balance: number
   created_at: string
   primary_contact: string | null   // firstname + lastname of first parent
@@ -24,7 +26,6 @@ export type CreateFamiliesDto = {
   name: string
   status: string
   plan: string
-  balance: number
   tenant_id: string
 }
 

@@ -1,6 +1,7 @@
 {
   "crons": [
     { "path": "/api/cron/bookings", "schedule": "15 0 * * *" },
-    { "path": "/api/cron/compliance", "schedule": "0 6 * * *" }
+    { "path": "/api/cron/compliance", "schedule": "0 6 * * *" },
+    { "path": "/api/cron/billing", "schedule": "30 6 * * *" }
   ]
 }

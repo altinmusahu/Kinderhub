@@ -1,3 +1,4 @@
+import { BillingRepository } from "../billing/billing.repository"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { CUSTODY_CATEGORY, hasCustodyFile, needsCustodyFile, type CustodyDoc } from "@/lib/custody"
 import type { CreateFamiliesDto, Families, FamilyDetail, FamilyWithDetails, UpdateFamiliesDto } from "./families.types"
@@ -16,6 +17,18 @@ async function findCustodyDocs(tenantId: string, familyId?: string, parentIds: s
   return (data ?? []) as CustodyDoc[]
 }
 
+/**
+ * Balance per family in minor units: issued (non-draft, non-void) invoices − payments. Computed,
+ * no longer read from families.balance (which is not written any more; dropped later).
+ */
+async function familyBalances(tenantId: string, familyIds?: string[]): Promise<Map<string, number>> {
+  const { invoices, payments } = await BillingRepository.balanceRows(tenantId, familyIds)
+  const out = new Map<string, number>()
+  for (const i of invoices) out.set(i.family_id, (out.get(i.family_id) ?? 0) + Number(i.total_minor))
+  for (const p of payments) out.set(p.family_id, (out.get(p.family_id) ?? 0) - Number(p.amount_minor))
+  return out
+}
+
 export const FamiliesRepository = {
   async findAll(tenantId: string): Promise<Families[]> {
     const { data, error } = await supabaseAdmin
@@ -30,14 +43,14 @@ export const FamiliesRepository = {
     const { data, error } = await supabaseAdmin
       .from("families")
       .select(`
-        id, name, status, plan, balance, created_at,
+        id, name, status, plan, created_at,
         parents ( id, family_id, firstname, lastname, has_legal_custody ),
         kids ( id )
       `)
       .eq("tenant_id", tenantId)
       .order("created_at", { ascending: false })
     if (error) throw new Error(error.message)
-    const custodyDocs = await findCustodyDocs(tenantId)
+    const [custodyDocs, balances] = await Promise.all([findCustodyDocs(tenantId), familyBalances(tenantId)])
 
     return (data ?? []).map((f: any) => {
       const parents = Array.isArray(f.parents) ? f.parents : []
@@ -47,7 +60,7 @@ export const FamiliesRepository = {
         name:               f.name,
         status:             f.status,
         plan:               f.plan,
-        balance:            Number(f.balance ?? 0),
+        balance:            (balances.get(f.id) ?? 0) / 100,
         created_at:         f.created_at,
         primary_contact:    primary ? `${primary.firstname} ${primary.lastname}` : null,
         kids_count:         Array.isArray(f.kids) ? f.kids.length : 0,
@@ -60,7 +73,7 @@ export const FamiliesRepository = {
     const { data, error } = await supabaseAdmin
       .from("families")
       .select(`
-        id, name, status, plan, balance, created_at,
+        id, name, status, plan, created_at,
         parents ( id, firstname, lastname, phone_number, address, pick_up, is_active, date_of_birth, personal_number, created_at, email, work_phone_number, has_legal_custody, custody_notes, family_id ),
         kids    ( id, firstname, lastname, date_of_birth, gender, personal_number, class_id )
       `)
@@ -72,14 +85,17 @@ export const FamiliesRepository = {
     const rawParents = Array.isArray(data.parents)
       ? [...data.parents].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
       : []
-    const custodyDocs = await findCustodyDocs(tenantId, data.id, rawParents.map((p) => p.id))
+    const [custodyDocs, balances] = await Promise.all([
+      findCustodyDocs(tenantId, data.id, rawParents.map((p) => p.id)),
+      familyBalances(tenantId, [data.id]),
+    ])
     const parents = rawParents.map((p) => ({ ...p, custody_file_uploaded: hasCustodyFile(p, custodyDocs) }))
     return {
       id:                 data.id,
       name:               data.name,
       status:             data.status,
       plan:               data.plan,
-      balance:            Number(data.balance ?? 0),
+      balance:            (balances.get(data.id) ?? 0) / 100,
       created_at:         data.created_at,
       parents,
       kids:               Array.isArray(data.kids) ? data.kids : [],
