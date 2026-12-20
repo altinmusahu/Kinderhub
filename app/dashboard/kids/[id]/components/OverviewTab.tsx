@@ -20,9 +20,6 @@ export type OverviewKid = {
   waitlisted_class_names: string[]
 }
 
-/** A 'dietary' medical note (from the Health tab), shown here to everyone who can see the child. */
-export type DietaryNote = { id: string; title: string; notes: string | null }
-
 const card = { padding: "16px 18px" } as const
 const label = { fontSize: 10.5, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em" } as const
 
@@ -35,7 +32,7 @@ function Field({ name, children }: { name: string; children: React.ReactNode }) 
   )
 }
 
-function DietCard({ kidId, initial, canEdit, notes }: { kidId: string; initial: KidDiet; canEdit: boolean; notes: DietaryNote[] }) {
+function DietCard({ kidId, initial, canEdit }: { kidId: string; initial: KidDiet; canEdit: boolean }) {
   const [diet, setDiet] = useState(initial)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<KidDiet>(initial)
@@ -92,25 +89,13 @@ function DietCard({ kidId, initial, canEdit, notes }: { kidId: string; initial: 
           {diet.notes && <div style={{ fontSize: 12.5, color: "var(--kh-ink-700)" }}>{diet.notes}</div>}
         </div>
       )}
-      {notes.length > 0 && (
-        <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--kh-ink-100)", display: "flex", flexDirection: "column", gap: 6 }}>
-          <span style={{ fontSize: 10.5, color: "var(--kh-ink-400)", fontFamily: "var(--kh-font-mono)", textTransform: "uppercase", letterSpacing: ".06em" }}>Dietary notes</span>
-          {notes.map((n) => (
-            <div key={n.id} style={{ fontSize: 12.5 }}>
-              <div style={{ fontWeight: 600 }}>{n.title}</div>
-              {n.notes && <div style={{ color: "var(--kh-ink-700)", whiteSpace: "pre-wrap" }}>{n.notes}</div>}
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   )
 }
 
-export function OverviewTab({ kid, diet, dietaryNotes, canEditCare, guardians }: {
+export function OverviewTab({ kid, diet, canEditCare, guardians }: {
   kid: OverviewKid
   diet: KidDiet
-  dietaryNotes: DietaryNote[]
   canEditCare: boolean
   guardians: { id: string; name: string; phone_number: string | null }[]
 }) {
@@ -141,7 +126,7 @@ export function OverviewTab({ kid, diet, dietaryNotes, canEditCare, guardians }:
           </div>
         )}
       </div>
-      <DietCard kidId={kid.id} initial={diet} canEdit={canEditCare} notes={dietaryNotes} />
+      <DietCard kidId={kid.id} initial={diet} canEdit={canEditCare} />
     </div>
   )
 }

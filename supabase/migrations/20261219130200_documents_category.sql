@@ -1,6 +1,6 @@
 -- documents.category: custody | id | medical | contract | other (Zod; null = uncategorised).
 -- "Custody file uploaded" is now derived from documents with category 'custody' instead of the
--- parents.has_legal_custody_file_uploaded flag (dropped in 20261219139900_drop_legacy.sql).
+-- parents.has_legal_custody_file_uploaded flag (dropped in 20261220190000_drop_legacy.sql).
 -- Safe to re-run.
 
 alter table public.documents add column if not exists category text;

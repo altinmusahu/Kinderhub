@@ -186,12 +186,15 @@ describe("converting an imported (legacy) note into an allergy", () => {
   })
 })
 
-describe("dietary notes", () => {
-  it("reads only type 'dietary', tenant + child scoped, without logging", async () => {
-    h.db = fakeSupabase((q) => (q.table === "kid_medical_notes" ? { data: [], error: null } : resolve(q)))
-    await KidHealthService.getDietaryNotes(T1, K1)
-    expect(h.db.queries[0].eq).toEqual({ tenant_id: T1, kid_id: K1, type: "dietary" })
-    expect(logRows()).toEqual([])
+describe("diet lives only in kid_diet", () => {
+  it("medical notes can't be created or edited as type 'dietary'", async () => {
+    const { createMedicalNoteSchema, updateMedicalNoteSchema } = await import("@/app/api/modules/kid_health/kid_health.validation")
+    expect(createMedicalNoteSchema.safeParse({ type: "dietary", title: "Gluten-free" }).success).toBe(false)
+    expect(updateMedicalNoteSchema.safeParse({ type: "dietary" }).success).toBe(false)
+    expect(createMedicalNoteSchema.safeParse({ type: "condition", title: "Coeliac" }).success).toBe(true)
+  })
+  it("the service has no unlogged path to medical notes", () => {
+    expect(KidHealthService).not.toHaveProperty("getDietaryNotes")
   })
 })
 

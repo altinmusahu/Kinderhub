@@ -15,6 +15,8 @@ const SELECT_WITH_DETAILS = `
   parents ( firstname, lastname )
 `
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 type RawRow = {
   id: string
   kid_id: string
@@ -128,9 +130,8 @@ export const KidAttendanceRepository = {
       payload = {
         check_out: now,
         checked_out_by: input.performed_by,
-        // Guardians also fill check_out_to (parents FK) so existing filters/exports keep working.
-        check_out_to: input.picked_up_by?.type === "guardian" ? input.picked_up_by.id : null,
-        back_up_check_out_to: null,
+        // Only picked_up_by_* is written. check_out_to / back_up_check_out_to are read-only
+        // legacy columns, shown for rows recorded before picked_up_by_* existed.
         picked_up_by_type: input.picked_up_by?.type ?? null,
         picked_up_by_id: input.picked_up_by?.id ?? null,
         picked_up_by_name: input.picked_up_by?.name ?? null,
@@ -185,7 +186,12 @@ export const KidAttendanceRepository = {
     if (filters.dateFrom) query = query.gte("date", filters.dateFrom)
     if (filters.dateTo) query = query.lte("date", filters.dateTo)
     if (filters.checkedOutBy) query = query.eq("checked_out_by", filters.checkedOutBy)
-    if (filters.releasedTo) query = query.eq("check_out_to", filters.releasedTo)
+    // New rows carry the person in picked_up_by_id; legacy rows only in check_out_to.
+    // Only a UUID is put into the or() filter string, so it can't inject other conditions.
+    if (filters.releasedTo) {
+      if (!UUID_RE.test(filters.releasedTo)) return { rows: [], total: 0 }
+      query = query.or(`picked_up_by_id.eq.${filters.releasedTo},check_out_to.eq.${filters.releasedTo}`)
+    }
     if (filters.status && filters.status !== "All") query = query.eq("status", filters.status.toLowerCase())
 
     const from = (filters.page - 1) * filters.pageSize

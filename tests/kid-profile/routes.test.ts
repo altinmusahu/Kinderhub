@@ -226,7 +226,10 @@ describe("check-out", () => {
     const res = await putAttendance(req("PUT", { kid_id: KID, action: "check_out", picked_up_by: { type: "guardian", id: MOM } }), params)
     expect(res.status).toBe(200)
     const write = h.db.queries.find((q) => q.table === "kid_attendance" && q.op === "insert")
-    expect(write?.payload).toEqual([expect.objectContaining({ picked_up_by_type: "guardian", picked_up_by_id: MOM, picked_up_by_name: "Lea Keller", check_out_to: MOM, status: "out" })])
+    expect(write?.payload).toEqual([expect.objectContaining({ picked_up_by_type: "guardian", picked_up_by_id: MOM, picked_up_by_name: "Lea Keller", status: "out" })])
+    // check_out_to / back_up_check_out_to are read-only legacy columns: never written.
+    expect((write?.payload as Record<string, unknown>[])[0]).not.toHaveProperty("check_out_to")
+    expect((write?.payload as Record<string, unknown>[])[0]).not.toHaveProperty("back_up_check_out_to")
   })
   it("404 for a child that isn't in this class", async () => {
     const other = { params: Promise.resolve({ id: "another-class", date: "2026-12-19" }) }
@@ -286,5 +289,21 @@ describe("exports", () => {
     expect(h.db.queries.find((x) => x.table === "kids")?.in).toEqual({ family_id: [FAMILY] })
     h.levels = {}
     expect((await childrenExport()).status).toBe(403)
+  })
+})
+
+describe("attendance 'released to' filter", () => {
+  it("matches picked_up_by_id on new rows and check_out_to on legacy rows", async () => {
+    const { KidAttendanceRepository } = await import("@/app/api/modules/kid_attendance/kid_attendance.repository")
+    await KidAttendanceRepository.findByClassFiltered(T1, CLASS, { releasedTo: MOM, page: 1, pageSize: 20 })
+    const q = h.db.queries.find((x) => x.table === "kid_attendance")
+    expect(q?.eq).toMatchObject({ tenant_id: T1, class_id: CLASS })
+    expect(q?.or).toBe(`picked_up_by_id.eq.${MOM},check_out_to.eq.${MOM}`)
+  })
+  it("never puts a non-UUID into the or() filter", async () => {
+    const { KidAttendanceRepository } = await import("@/app/api/modules/kid_attendance/kid_attendance.repository")
+    const res = await KidAttendanceRepository.findByClassFiltered(T1, CLASS, { releasedTo: "x,tenant_id.neq.0", page: 1, pageSize: 20 })
+    expect(res).toEqual({ rows: [], total: 0 })
+    expect(h.db.queries.some((x) => x.or)).toBe(false)
   })
 })

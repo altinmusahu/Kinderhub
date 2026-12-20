@@ -6,7 +6,6 @@ import { verifyToken, cookieName } from "@/lib/auth"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { can, getMyPermissionLevel } from "@/lib/permissions/can"
 import { canEditKidCare, canViewKid, kidHealthAccess } from "@/lib/permissions/kid-access"
-import { KidHealthService } from "@/app/api/modules/kid_health/kid_health.service"
 import { KidsService } from "@/app/api/modules/kids/kids.service"
 import { KidCareService } from "@/app/api/modules/kid_care/kid_care.service"
 import { KidCareRepository } from "@/app/api/modules/kid_care/kid_care.repository"
@@ -37,13 +36,11 @@ export default async function KidProfilePage({ params }: { params: Promise<{ id:
   if (!(await canViewKid(session, ref))) return <AccessDenied />
 
   const attendanceLevel = await getMyPermissionLevel(session, "attendance")
-  const [health, careEdit, restrictions, diet, dietaryNotes, guardians, docsView, docsEdit, attendance] = await Promise.all([
+  const [health, careEdit, restrictions, diet, guardians, docsView, docsEdit, attendance] = await Promise.all([
     kidHealthAccess(session, ref),
     canEditKidCare(session, ref),
     KidCareService.getRestrictions(session.tenant_id, kid.id),
     KidsService.getDiet(session.tenant_id, kid.id),
-    // Dietary notes are the one medical-note type every viewer of the child may see (not logged).
-    KidHealthService.getDietaryNotes(session.tenant_id, kid.id),
     kid.family_id ? KidCareRepository.findGuardians(session.tenant_id, kid.family_id) : Promise.resolve([]),
     can(session, "documents", "view", { kid_id: kid.id }),
     can(session, "documents", "edit", { kid_id: kid.id }),
@@ -109,7 +106,6 @@ export default async function KidProfilePage({ params }: { params: Promise<{ id:
         <KidTabs
           kid={{ ...kid, name }}
           diet={diet}
-          dietaryNotes={dietaryNotes.map((n) => ({ id: n.id, title: n.title, notes: n.notes }))}
           guardians={guardians.map((g) => ({ id: g.id, name: g.name, phone_number: g.phone_number }))}
           staff={staff}
           viewerId={session.sub}

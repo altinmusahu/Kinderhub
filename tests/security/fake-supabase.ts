@@ -8,6 +8,7 @@ export type Query = {
   eq: Record<string, unknown>
   in?: Record<string, unknown[]>
   contains?: Record<string, unknown>
+  or?: string
 }
 export type Resolver = (q: Query) => { data: unknown; error: null | { message: string } }
 
@@ -28,7 +29,8 @@ export function fakeSupabase(resolve: Resolver) {
         in(col: string, v: unknown[]) { (q.in ??= {})[col] = v; return b },
         contains(col: string, v: unknown) { (q.contains ??= {})[col] = v; return b },
         is() { return b }, not() { return b }, order() { return b }, limit() { return b },
-        or() { return b }, gte() { return b }, lte() { return b }, ilike() { return b },
+        or(filter: string) { q.or = filter; return b },
+        gte() { return b }, lte() { return b }, ilike() { return b }, range() { return b },
         maybeSingle: async () => run(),
         single: async () => run(),
         then(ok: (v: unknown) => unknown, fail?: (e: unknown) => unknown) {

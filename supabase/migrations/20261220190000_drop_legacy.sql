@@ -1,5 +1,12 @@
 -- FINAL CLEANUP — DO NOT RUN until confirmed. Not backward compatible: only run once the code
--- that no longer reads or writes these is deployed everywhere.
+-- that no longer reads or writes these is deployed everywhere. Drops only (plus guards that
+-- refuse to drop data that wasn't carried over); run it last, on its own.
+-- (Renamed from 20261219139900_drop_legacy.sql, which was never run, so it sorts after the
+-- 20261220* migrations.)
+--
+-- Drops: table kid_health_access_log, kids.allergy, kids.special,
+--        parents.has_legal_custody_file_uploaded. No app code reads or writes any of them
+--        (parents are selected with an explicit column list, PARENT_COLUMNS).
 --
 -- Prerequisites (all already applied):
 --   20261219130000_sensitive_access_action.sql   kid_health_access_log copied into sensitive_data_access_log

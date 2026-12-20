@@ -19,7 +19,7 @@ update public.locations set house_number = null where house_number = 'NULL';
 update public.locations set postal_code = null where postal_code = 'NULL';
 
 -- Report rows the random defaults produced (not fixed here — see
--- scripts/repair-work-tracking.sql, run only after review).
+-- 20261220100100_work_tracking_repair_and_tenant_fk.sql, run only after review).
 do $$
 declare r record;
 begin

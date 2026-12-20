@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation"
 import { matchTab } from "@/lib/tabs"
 import type { KidDiet } from "@/app/api/modules/kids/kids.types"
 import { DocumentsTab } from "@/app/dashboard/staff/[id]/components/DocumentsTab"
-import { OverviewTab, type DietaryNote, type OverviewKid } from "./components/OverviewTab"
+import { OverviewTab, type OverviewKid } from "./components/OverviewTab"
 import { HealthTab } from "./components/HealthTab"
 import { PickupTab } from "./components/PickupTab"
 import { AttendanceHistoryTab } from "./components/AttendanceHistoryTab"
@@ -19,7 +19,6 @@ type Person = { id: string; name: string }
 export default function KidTabs(props: {
   kid: OverviewKid & { name: string }
   diet: KidDiet
-  dietaryNotes: DietaryNote[]
   guardians: (Person & { phone_number: string | null })[]
   staff: Person[]
   viewerId: string
@@ -48,7 +47,7 @@ export default function KidTabs(props: {
         ))}
       </div>
       <div style={{ padding: "20px 28px" }}>
-        {tab === "Overview" && <OverviewTab kid={kid} diet={props.diet} dietaryNotes={props.dietaryNotes} canEditCare={access.careEdit} guardians={props.guardians} />}
+        {tab === "Overview" && <OverviewTab kid={kid} diet={props.diet} canEditCare={access.careEdit} guardians={props.guardians} />}
         {tab === "Health" && access.health && <HealthTab kidId={kid.id} kidName={kid.name} guardians={props.guardians} staff={props.staff} viewerId={props.viewerId} />}
         {tab === "Pickup & contacts" && <PickupTab kidId={kid.id} kidName={kid.name} />}
         {tab === "Attendance" && access.attendance && <AttendanceHistoryTab kidId={kid.id} />}

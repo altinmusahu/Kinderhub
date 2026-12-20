@@ -4,6 +4,7 @@ import { logActivity } from "@/lib/log-activity"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { can, hasAnyAccess } from "@/lib/permissions/can"
 import { ParentsService } from "@/app/api/modules/parents/parents.service"
+import { PARENT_COLUMNS } from "@/app/api/modules/parents/parents.repository"
 import { parentIdentifiersSchema } from "@/app/api/modules/parents/parents.validation"
 import { ZodError } from "zod"
 
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
         has_legal_custody:               hasLegalCustody,
         custody_notes:                   body.custody_notes     || null,
       })
-      .select()
+      .select(PARENT_COLUMNS)
       .single()
     if (error) throw new Error(error.message)
     logActivity(session, "added", "Parent", `${body.firstname} ${body.lastname}`, { id: data.id })

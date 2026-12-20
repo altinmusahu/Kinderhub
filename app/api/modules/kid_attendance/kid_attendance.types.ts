@@ -9,6 +9,7 @@ export type KidAttendance = {
   check_out: string | null
   checked_in_by: string | null
   checked_out_by: string | null
+  // Read-only legacy (rows recorded before picked_up_by_*); never written.
   check_out_to: string | null
   back_up_check_out_to: string | null
   pickup_note: string | null
@@ -36,8 +37,6 @@ export type UpsertKidAttendanceDto = {
   tenant_id: string
   action: "check_in" | "check_out" | "absent"
   performed_by: string
-  check_out_to?: string | null
-  back_up_check_out_to?: string | null
   picked_up_by?: { type: "guardian" | "authorised_pickup"; id: string; name: string } | null
   pickup_note?: string | null
   absent_reason?: string | null

@@ -316,7 +316,7 @@ Data table of kid attendance
 | `picked_up_by_id` | `uuid` | Nullable. `parents.id` or `kid_authorised_pickups.id` (no FK: either table) |
 | `picked_up_by_name` | `text` | Nullable. Name at check-out time, kept if the person is later removed |
 
-`check_out_to` is still filled when a guardian picks up; `back_up_check_out_to` is no longer written.
+`check_out_to` and `back_up_check_out_to` are read-only legacy: never written, shown only for rows recorded before `picked_up_by_*`. New check-outs write only `picked_up_by_type/id/name`. The "released to" filter matches `picked_up_by_id` or, for old rows, `check_out_to`.
 
 ## Table `incidents`
 
@@ -738,7 +738,7 @@ Rows are written by `public.enroll_kid_in_class(...)` (`20261219110200_enroll_ki
 | `kid_ids` | `uuid[]` | Children whose health notes were actually returned (GIN index) |
 | `created_at` | `timestamptz` | default `now()` |
 
-`kid_health_access_log` (created in `20261219120100`) is **superseded**: its rows were copied here and nothing reads or writes it. Dropped by `20261219139900_drop_legacy.sql` (run only after confirmation).
+`kid_health_access_log` (created in `20261219120100`) is **superseded**: its rows were copied here and nothing reads or writes it. Dropped by `20261220190000_drop_legacy.sql` (run only after confirmation).
 
 ## Child health tables (`20261219120100_kid_health_tables.sql`)
 
@@ -747,7 +747,7 @@ All are **sensitive** (permission resource `kid_health`), carry `tenant_id` + `k
 | Table | Columns |
 |------|---------|
 | `kid_allergies` | `allergen` text, `allergen_category` text (`peanut, tree_nut, milk, egg, gluten, soy, fish, shellfish, sesame, other`), `severity` text (`mild, moderate, severe, anaphylaxis`), `reaction`, `action_plan` text nullable, `has_epipen` bool default false, `verified_by_doctor` bool default false, `created_by` FK users, `updated_at` |
-| `kid_medical_notes` | `type` text (`condition, dietary, other, legacy_allergy, legacy_special`), `title`, `notes` nullable, `created_by`, `updated_at`. `legacy_*` rows were imported from the old `kids.allergy` / `kids.special` text (`20261219130100`) and show "Needs review" with a "Convert to allergy" action; staff can't create them. `dietary` notes are shown to everyone who can see the child (not logged); every other type needs `kid_health` |
+| `kid_medical_notes` | `type` text (`condition, other, legacy_allergy, legacy_special`; `dietary` is read-only legacy, retyped to `condition` by `20261220100200`), `title`, `notes` nullable, `created_by`, `updated_at`. `legacy_*` rows were imported from the old `kids.allergy` / `kids.special` text (`20261219130100`) and show "Needs review" with a "Convert to allergy" action; staff can't create them. every type needs `kid_health` and every view is logged. Diet is read and written only via `kid_diet` |
 | `kid_medication_plans` | `name`, `dose`, `route`, `schedule_text`, `as_needed` bool, `reason`, `start_date`, `end_date` (check `end_date >= start_date`), `authorised_by_parent_id` FK parents (set null), `authorisation_doc_id` FK documents (set null), `created_by`, `updated_at` |
 | `kid_medication_logs` | `plan_id` FK plans **`ON DELETE RESTRICT`** (a plan with recorded doses can't be deleted — end it instead), `given_at` timestamptz, `dose_given`, `given_by_user_id` FK users, `witnessed_by_user_id` FK users nullable, `notes` |
 
@@ -773,7 +773,7 @@ Not health data: readable by anyone who can see the child, editable with `famili
 
 - **`documents.category`** `text` null: `custody | id | medical | contract | other` (Zod). "Custody file uploaded" is derived (`lib/custody.ts`): a guardian is covered by a `custody` document attached to them, or to their family with no `parent_id`. `parents.has_legal_custody_file_uploaded` is no longer read or written.
 - **No defaults on tenant / FK ids**: removed from `documents.tenant_id` (was a fixed tenant), `locations.tenant_id`, `work_tracking.tenant_id / user_id / department_id / responsible_user_id` (were `gen_random_uuid()`). `locations.house_number / postal_code` default to real `NULL` (was the text `'NULL'`).
-- **`tenant_id → tenants(id)`** added on the tenant tables whose values were all valid (`20261219130400`); `roles` / `role_permissions` cascade (signup rollback), the rest block deleting a tenant with data. `work_tracking` is skipped until `scripts/repair-work-tracking.sql` fixes its rows with made-up tenant ids.
+- **`tenant_id → tenants(id)`** added on the tenant tables whose values were all valid (`20261219130400`); `roles` / `role_permissions` cascade (signup rollback), the rest block deleting a tenant with data. `work_tracking` was skipped (rows with made-up tenant ids); `20261220100100_work_tracking_repair_and_tenant_fk.sql` repairs those rows and adds its FK. `activities` gets its FK in `20261220100000_activities_tenant_fk.sql`.
 - **`billing.tenant_id`, `family_checklist_progress.tenant_id`** added (NOT NULL, FK), filled from the family / child; every query filters on them.
 - **`parents.personal_number`** nullable (optional "External reference"; never an AHV number — Zod).
-- **`kids.allergy` / `kids.special`**: copied into `kid_medical_notes` and emptied; dropped by `20261219139900_drop_legacy.sql` (not yet run).
+- **`kids.allergy` / `kids.special`**: copied into `kid_medical_notes` and emptied; dropped by `20261220190000_drop_legacy.sql` (not yet run).

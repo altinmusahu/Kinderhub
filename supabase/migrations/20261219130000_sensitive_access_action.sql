@@ -1,5 +1,5 @@
 -- One access log for all sensitive data: sensitive_data_access_log. kid_health_access_log is
--- folded into it here and dropped later (20261219139900_drop_legacy.sql, run only after
+-- folded into it here and dropped later (20261220190000_drop_legacy.sql, run only after
 -- confirmation). Safe to re-run.
 
 alter table public.sensitive_data_access_log

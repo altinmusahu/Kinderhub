@@ -25,18 +25,6 @@ export const KidHealthRepository = {
   allergies: tenantKidTable<KidAllergy>("kid_allergies"),
   notes: tenantKidTable<KidMedicalNote>("kid_medical_notes", "*", { column: "created_at", ascending: true }),
 
-  /** Only the 'dietary' notes — the one note type shown without kid_health. */
-  async dietaryNotesForKid(tenantId: string, kidId: string): Promise<KidMedicalNote[]> {
-    const { data, error } = await supabaseAdmin
-      .from("kid_medical_notes")
-      .select("id, tenant_id, kid_id, type, title, notes, created_at, updated_at")
-      .eq("tenant_id", tenantId)
-      .eq("kid_id", kidId)
-      .eq("type", "dietary")
-      .order("created_at", { ascending: true })
-    if (error) throw new Error(error.message)
-    return (data ?? []) as KidMedicalNote[]
-  },
   medications: tenantKidTable<KidMedicationPlan>("kid_medication_plans", "*", { column: "start_date", ascending: false }),
   medicationLogsTable: tenantKidTable<RawLog>("kid_medication_logs", LOG_COLUMNS),
 

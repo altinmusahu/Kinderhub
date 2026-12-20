@@ -142,11 +142,6 @@ export const KidHealthService = {
     return allergy
   },
 
-  /** 'dietary' notes only: shown to everyone who can see the child, so not logged. */
-  async getDietaryNotes(tenantId: string, kidId: string) {
-    return KidHealthRepository.dietaryNotesForKid(tenantId, kidId)
-  },
-
   async getAccessLog(tenantId: string, kidId: string): Promise<SensitiveAccessEntry[]> {
     return SensitiveAccessService.listForKid(tenantId, kidId)
   },

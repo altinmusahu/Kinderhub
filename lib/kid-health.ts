@@ -24,11 +24,13 @@ export const SEVERITY_RANK: Record<Severity, number> = { mild: 0, moderate: 1, s
 /**
  * kid_medical_notes.type. "legacy_*" rows were imported from the old free-text kids.allergy /
  * kids.special columns (20261219130100) and need review; staff can't create new ones.
- * "dietary" notes are visible to everyone who can see the child; every other type needs kid_health.
+ * "dietary" is read-only legacy: diet lives only in kid_diet. Existing 'dietary' notes are retyped
+ * to 'condition' by 20261220100200_medical_notes_dietary_to_condition.sql; until then they are
+ * shown on the Health tab like any other note (kid_health, logged). Staff can't create new ones.
  */
 export const MEDICAL_NOTE_TYPES = ["condition", "dietary", "other", "legacy_allergy", "legacy_special"] as const
 export type MedicalNoteType = typeof MEDICAL_NOTE_TYPES[number]
-export const EDITABLE_NOTE_TYPES = ["condition", "dietary", "other"] as const satisfies readonly MedicalNoteType[]
+export const EDITABLE_NOTE_TYPES = ["condition", "other"] as const satisfies readonly MedicalNoteType[]
 export const LEGACY_NOTE_TYPES = ["legacy_allergy", "legacy_special"] as const satisfies readonly MedicalNoteType[]
 export const isLegacyNoteType = (t: string): t is typeof LEGACY_NOTE_TYPES[number] => (LEGACY_NOTE_TYPES as readonly string[]).includes(t)
 export const NOTE_TYPE_LABELS: Record<MedicalNoteType, string> = {
