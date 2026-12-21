@@ -30,7 +30,7 @@ let seq: number
 let emails: { to: string; subject: string }[]
 
 const inv = (p: Partial<Invoice>): Invoice => ({
-  id: I1, tenant_id: T, invoice_number: null, family_id: FAM, amount: null, due_date: null, status: "draft", currency_id: CHF,
+  id: I1, tenant_id: T, invoice_number: null, family_id: FAM, due_date: null, status: "draft", currency_id: CHF,
   period_start: "2027-03-01", period_end: "2027-03-31", issued_at: null, subtotal_minor: 200_000, total_minor: 200_000, paid_minor: 0,
   qr_reference: null, pdf_document_id: null, reminder_level: 0, last_reminder_at: null, payer_type: "family", payer_id: null,
   updated_at: "2027-02-20T00:00:00Z", invoice_seq: null, invoice_seq_scope: null, ...p,

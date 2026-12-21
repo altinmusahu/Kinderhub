@@ -62,7 +62,7 @@ beforeEach(() => {
     if (row.payer_type === "subsidy_program" && invoices.some((i) => i.payer_type === "subsidy_program" && i.payer_id === row.payer_id && i.period_start === row.period_start && i.status === "draft")) {
       throw new (await import("@/app/api/modules/billing/billing.repository")).DuplicatePeriodError("dup")
     }
-    const inv = { ...row, id: `inv${invoices.length + 1}`, status: "draft", invoice_number: null, amount: null, issued_at: null, paid_minor: 0, qr_reference: null,
+    const inv = { ...row, id: `inv${invoices.length + 1}`, status: "draft", invoice_number: null, issued_at: null, paid_minor: 0, qr_reference: null,
       pdf_document_id: null, reminder_level: 0, last_reminder_at: null, updated_at: "x", invoice_seq: null, invoice_seq_scope: null } as Invoice
     invoices.push(inv)
     store(inv.id, ls)

@@ -12,13 +12,12 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 export const PAYMENT_SOURCES = ["manual", "camt054", "camt053"] as const
 export type PaymentSource = typeof PAYMENT_SOURCES[number]
 
-/** billing row (the invoice header). `amount` is the legacy major-unit column (still written). */
+/** billing row (the invoice header). Amounts in minor units (total_minor / subtotal_minor). */
 export type Invoice = {
   id: string
   tenant_id: string
   invoice_number: string | null
   family_id: string | null
-  amount: number | null
   due_date: string | null
   status: InvoiceStatus
   currency_id: string | null

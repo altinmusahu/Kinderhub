@@ -1,25 +1,19 @@
 import { supabaseAdmin } from "@/lib/supabase-admin"
-import { minorToDecimalString } from "@/lib/billing/money"
 import type { DraftLine, RunBooking, RunClass, RunContract, RunKid } from "@/lib/billing/run"
 import type { Invoice, InvoiceLine, Payment, Tariff } from "./billing.types"
 
 // Every query is scoped by tenant_id.
 
 const INVOICE_COLUMNS =
-  "id, tenant_id, invoice_number, family_id, amount, due_date, status, currency_id, period_start, period_end, issued_at, subtotal_minor, total_minor, paid_minor, qr_reference, pdf_document_id, reminder_level, last_reminder_at, payer_type, payer_id, updated_at, invoice_seq, invoice_seq_scope"
+  "id, tenant_id, invoice_number, family_id, due_date, status, currency_id, period_start, period_end, issued_at, subtotal_minor, total_minor, paid_minor, qr_reference, pdf_document_id, reminder_level, last_reminder_at, payer_type, payer_id, updated_at, invoice_seq, invoice_seq_scope"
 const LINE_COLUMNS = "id, tenant_id, billing_id, kid_id, booking_id, description, quantity, unit_price_minor, amount_minor, line_type, position, kid_subsidy_id, source_billing_id, created_at"
 const PAYMENT_COLUMNS = "id, tenant_id, billing_id, family_id, amount_minor, currency_id, paid_at, method, bank_reference, source, import_key, payer_name, created_by, created_at"
 const TARIFF_COLUMNS = "id, tenant_id, name, unit, price_minor, currency_id, valid_from, valid_until, location_id, age_band, income_bands, created_at, updated_at"
 const BUCKET = "documents"
 
-/**
- * billing.amount (numeric, major units) is still written so code that reads it keeps working.
- * Set to false and deploy before running the DROP file for billing.amount.
- */
-export const WRITE_LEGACY_AMOUNT = true
-const legacyAmount = (totalMinor: number) => (WRITE_LEGACY_AMOUNT ? { amount: Number(minorToDecimalString(totalMinor)) } : {})
-
-const toInvoice = (r: Record<string, unknown>): Invoice => ({ ...(r as Invoice), amount: r.amount === null || r.amount === undefined ? null : Number(r.amount) })
+// billing.amount (legacy major units) was dropped by 20261220190100_drop_billing_legacy.sql:
+// amounts are total_minor / subtotal_minor + currency_id only.
+const toInvoice = (r: Record<string, unknown>): Invoice => r as Invoice
 const toLine = (r: Record<string, unknown>): InvoiceLine => ({ ...(r as InvoiceLine), quantity: Number(r.quantity) })
 
 export class DuplicatePeriodError extends Error {}
@@ -95,7 +89,7 @@ export const BillingRepository = {
   }, lines: DraftLine[]): Promise<Invoice> {
     const { data, error } = await supabaseAdmin
       .from("billing")
-      .insert([{ ...row, status: "draft", paid_minor: 0, reminder_level: 0, invoice_number: null, ...legacyAmount(row.total_minor) }])
+      .insert([{ ...row, status: "draft", paid_minor: 0, reminder_level: 0, invoice_number: null }])
       .select(INVOICE_COLUMNS).single()
     if (error) {
       if (error.code === "23505") throw new DuplicatePeriodError(row.payer_type === "subsidy_program" ? "This programme already has a draft invoice for this period" : "This family already has an invoice for this period")
@@ -112,7 +106,6 @@ export const BillingRepository = {
 
   async updateInvoice(tenantId: string, id: string, patch: Partial<Invoice>, onlyIf?: { status?: string[]; reminder_level?: number }): Promise<Invoice | null> {
     const body: Record<string, unknown> = { ...patch, updated_at: new Date().toISOString() }
-    if (patch.total_minor !== undefined) Object.assign(body, legacyAmount(patch.total_minor))
     let q = supabaseAdmin.from("billing").update(body).eq("tenant_id", tenantId).eq("id", id)
     if (onlyIf?.status) q = q.in("status", onlyIf.status)
     if (onlyIf?.reminder_level !== undefined) q = q.eq("reminder_level", onlyIf.reminder_level)
