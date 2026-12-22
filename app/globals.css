@@ -773,6 +773,13 @@
   box-shadow: var(--kh-shadow-sm);
 }
 
+/* .kh-content is a scrolling flex column; overflow:hidden lets a card shrink below its
+   content and clip it instead of scrolling. Cards that should fill the space (e.g. the
+   calendar) set flex inline, which still wins. */
+.kh-content > .kh-card {
+  flex-shrink: 0;
+}
+
 .kh-class-card {
   cursor: pointer;
   transition: box-shadow 0.15s, border-color 0.15s;

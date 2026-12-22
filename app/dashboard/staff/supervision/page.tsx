@@ -117,7 +117,7 @@ function Report({ report: r, lang }: { report: SupervisionReport; lang: (typeof 
   const t = translator(lang)
   const licensed = r.capacity.licensed_places
   return (
-    <div className="kh-card kh-print-area" lang={lang} style={{ padding: "20px 22px", display: "flex", flexDirection: "column", gap: 22 }}>
+    <div className="kh-card kh-print-area" lang={lang} style={{ padding: "20px 22px", display: "flex", flexDirection: "column", gap: 22, flexShrink: 0 }}>
       <div>
         <h1 className="kh-h1" style={{ marginBottom: 2 }}>{t("supervision.title")} — {r.location.name}</h1>
         <div className="kh-sub">
