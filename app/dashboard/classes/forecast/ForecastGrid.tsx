@@ -99,7 +99,7 @@ function CellModal({ sel, bookings, pipeline, onClose }: {
   const cell = row.cells[day]?.[month.key]
   return (
     <Modal open onClose={onClose} title={`${row.cls.name} · ${day}`} sub={`${month.label}: ${cell?.places ?? 0} of ${row.cls.capacity} places at the busiest point`} width={600}>
-      <div style={{ padding: "18px 22px", display: "grid", gap: 16 }}>
+      <div style={{ display: "grid", gap: 16 }}>
         <section>
           <h3 style={{ fontSize: 13, margin: "0 0 6px" }}>Booked ({booked.length})</h3>
           {booked.length === 0 ? <p style={{ fontSize: 12.5, color: "var(--kh-ink-400)" }}>No bookings.</p> : (

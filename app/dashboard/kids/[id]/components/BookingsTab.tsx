@@ -180,7 +180,7 @@ function BookingModal({ kidId, draft: initial, classes, units, onClose, onSaved 
         </>
       }
     >
-      <div style={{ padding: "18px 22px", display: "grid", gap: 14 }}>
+      <div style={{ display: "grid", gap: 14 }}>
         <MGrid>
           <MField label="Class" required>
             <MSelect value={d.class_id} disabled={ending} onChange={(e) => setD((x) => ({ ...x, class_id: e.target.value }))}>

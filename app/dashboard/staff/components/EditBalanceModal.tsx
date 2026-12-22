@@ -63,7 +63,7 @@ export function EditBalanceModal({ userId, summary, onSaved, trigger }: {
           </>
         }
       >
-        <form id="edit-balance-form" onSubmit={handleSubmit} style={{ padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
+        <form id="edit-balance-form" onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <MField label="Entitled days" hint="Base annual allowance, not counting carry-over" required>
             <MInput name="entitled_days" type="number" min={0} step={0.5} defaultValue={baseEntitled} required />
           </MField>

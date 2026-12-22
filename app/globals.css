@@ -797,6 +797,16 @@
   border-bottom: 1px solid var(--kh-border-soft);
 }
 
+/* ── Modal.tsx primitives: one spacing for every modal (don't pad the content yourself) ── */
+.kh-modal-head { padding: 24px 28px 18px; }
+.kh-modal-body { overflow-y: auto; flex: 1; padding: 24px 28px 28px; }
+.kh-modal-foot { padding: 16px 28px; }
+@media (max-width: 767px) {
+  .kh-modal-head { padding: 18px 18px 14px; }
+  .kh-modal-body { padding: 18px 18px 22px; }
+  .kh-modal-foot { padding: 14px 18px; }
+}
+
 .kh-modal-content {
   display: flex;
   flex-direction: column;

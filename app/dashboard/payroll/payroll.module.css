@@ -16,7 +16,6 @@
 .bar { justify-content: space-between; }
 .bar input, .bar select { width: auto; max-width: 100%; padding: 8px 10px; }
 .panel { padding: 18px; }
-.form { padding: 20px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; }
 .stats strong { font-size: clamp(21px, 2vw, 29px); font-weight: 400; }
 .note, .error { padding: 12px 15px; border-radius: 10px; line-height: 1.55; }

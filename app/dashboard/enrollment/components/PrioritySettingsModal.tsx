@@ -61,7 +61,7 @@ export function PrioritySettingsModal({ weights, units, canEdit, onClose, onSave
         </>
       }
     >
-      <div style={{ padding: "18px 22px" }}>
+      <div>
         <MSection idx="01" title="Priority weights">
           <MGrid>
             {WEIGHT_FIELDS.map((f) => (

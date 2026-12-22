@@ -109,7 +109,7 @@ function RequestLeaveModal({ userId, onCreated }: { userId: string; onCreated: (
           </>
         }
       >
-        <form id="request-leave-form" onSubmit={handleSubmit} style={{ padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
+        <form id="request-leave-form" onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <MField label="Leave type" required>
             <MSelect name="leave_type" required defaultValue="annual">
               {Object.entries(LEAVE_TYPE_LABELS).map(([value, label]) => (

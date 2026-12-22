@@ -78,7 +78,7 @@ export function NewEnquiryModal({ ctx, defaultClassId, onClose, onCreated }: {
         </>
       }
     >
-      <div style={{ padding: "18px 22px" }}>
+      <div>
         <div style={{ marginBottom: 16 }}>
           <MSegmented options={MODES} value={mode} onChange={setMode} />
         </div>

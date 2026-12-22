@@ -64,9 +64,8 @@ export function Modal({ open, onClose, title, sub, icon, iconBg = "#FEF0E8", ico
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div style={{
+        <div className="kh-modal-head" style={{
           display: "flex", alignItems: "flex-start", gap: 14,
-          padding: "20px 22px 16px",
           borderBottom: "1px solid var(--kh-border)",
           flexShrink: 0,
         }}>
@@ -99,15 +98,14 @@ export function Modal({ open, onClose, title, sub, icon, iconBg = "#FEF0E8", ico
         </div>
 
         {/* Body */}
-        <div style={{ overflowY: "auto", flex: 1 }}>
+        <div className="kh-modal-body">
           {children}
         </div>
 
         {/* Footer */}
         {footer && (
-          <div style={{
+          <div className="kh-modal-foot" style={{
             display: "flex", alignItems: "center", gap: 10,
-            padding: "14px 22px",
             borderTop: "1px solid var(--kh-border)",
             background: "var(--kh-ink-50)",
             flexShrink: 0,

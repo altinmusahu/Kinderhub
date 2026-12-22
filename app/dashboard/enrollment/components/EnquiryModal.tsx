@@ -94,7 +94,7 @@ export function EnquiryModal({ entry, ctx, onClose, onSaved, onDeleted }: {
         </>
       }
     >
-      <div style={{ padding: "18px 22px", display: "flex", flexDirection: "column", gap: 4 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 14 }}>
           <StagePill stage={entry.stage} />
           {entry.kid_status === "prospect" && <span style={{ fontSize: 11.5, color: "var(--kh-ink-500)" }}>Prospect (not enrolled yet)</span>}
