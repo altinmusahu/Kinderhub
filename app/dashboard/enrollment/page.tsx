@@ -5,6 +5,7 @@ import { verifyToken, cookieName } from "@/lib/auth"
 import { getMyPermissionLevel } from "@/lib/permissions/can"
 import { AccessDenied } from "@/app/components/dashboard/AccessDenied"
 import MobileMenuButton from "@/app/components/dashboard/MobileMenuButton"
+import { FeatureVideoButton } from "@/app/components/dashboard/FeatureVideoButton"
 import { WaitlistService } from "@/app/api/modules/waitlist/waitlist.service"
 import { KidBookingsRepository } from "@/app/api/modules/kid_bookings/kid_bookings.repository"
 import { LocationService } from "@/app/api/modules/locations/location.service"
@@ -53,6 +54,7 @@ export default async function EnrollmentPage({ searchParams }: { searchParams: P
           </nav>
         </div>
         <div className="kh-topbar-right">
+          <FeatureVideoButton slug="enrollment" />
           <Link href="/dashboard/classes/forecast" className="kh-btn">Place forecast</Link>
         </div>
       </header>

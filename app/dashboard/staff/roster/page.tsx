@@ -5,6 +5,7 @@ import { verifyToken, cookieName } from "@/lib/auth"
 import { getMyPermissionLevel } from "@/lib/permissions/can"
 import { AccessDenied } from "@/app/components/dashboard/AccessDenied"
 import MobileMenuButton from "@/app/components/dashboard/MobileMenuButton"
+import { FeatureVideoButton } from "@/app/components/dashboard/FeatureVideoButton"
 import { RatioRepository } from "@/app/api/modules/ratio/ratio.repository"
 import { RatioService } from "@/app/api/modules/ratio/ratio.service"
 import { localToday, mondayOf } from "@/lib/zurich-time"
@@ -45,6 +46,7 @@ export default async function RosterPage({ searchParams }: { searchParams: Promi
           </nav>
         </div>
         <div className="kh-topbar-right">
+          <FeatureVideoButton slug="roster" />
           <Link href={`/dashboard/staff/roster/report${location ? `?location=${location}` : ""}`} className="kh-btn">Compliance report</Link>
         </div>
       </header>

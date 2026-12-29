@@ -5,6 +5,7 @@ import AddClassModal from "@/components/ui/AddClassModal"
 import { ClassesService } from "@/app/api/modules/classes/classes.service"
 import type { ClassWithRelations } from "@/app/api/modules/classes/classes.types"
 import MobileMenuButton from "@/app/components/dashboard/MobileMenuButton"
+import { FeatureVideoButton } from "@/app/components/dashboard/FeatureVideoButton"
 import { AccessDenied } from "@/app/components/dashboard/AccessDenied"
 import { hasAnyAccess, getMyPermissionLevel } from "@/lib/permissions/can"
 import { getTenant } from "@/lib/get-tenant"
@@ -173,6 +174,7 @@ export default async function ClassesPage() {
           </button>
         </div> */}
         <div className="kh-topbar-right">
+          <FeatureVideoButton slug="classes" />
           {canForecast && <Link href="/dashboard/classes/forecast" className="kh-btn"><CalendarDays size={13} /> <span className="kh-btn-label">Place forecast</span></Link>}
           {canCreate && <AddClassModal />}
         </div>

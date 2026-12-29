@@ -11,6 +11,7 @@ import { APP_LANGUAGES, LANGUAGE_NAMES, formatDateL, formatDateTimeL, formatNumb
 import { addDays, localToday } from "@/lib/zurich-time"
 import { AccessDenied } from "@/app/components/dashboard/AccessDenied"
 import MobileMenuButton from "@/app/components/dashboard/MobileMenuButton"
+import { FeatureVideoButton } from "@/app/components/dashboard/FeatureVideoButton"
 import { PrintButton } from "@/app/dashboard/classes/[id]/allergy-sheet/PrintButton"
 import { RatioRepository } from "@/app/api/modules/ratio/ratio.repository"
 import { SupervisionService } from "@/app/api/modules/supervision/supervision.service"
@@ -77,6 +78,9 @@ export default async function SupervisionReportPage({ searchParams }: { searchPa
             <span className="kh-breadcrumb-sep">/</span>
             <span className="kh-breadcrumb-current">{t("supervision.title")}</span>
           </nav>
+        </div>
+        <div className="kh-topbar-right">
+          <FeatureVideoButton slug="supervision" />
         </div>
       </header>
       <div className="kh-content">
